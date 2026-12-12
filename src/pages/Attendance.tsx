@@ -10,7 +10,26 @@ function Register({ userId }: { userId: string }) {
   const [students, setStudents] = useState<any[]>([])
   const [cls, setCls] = useState(''); const [date, setDate] = useState(today())
   const [marks, setMarks] = useState<Record<string, string>>({}); const [msg, setMsg] = useState('')
-  useEffect(() => { supabase.from('students').select('id, full_name, reg_no, class_name').order('class_name').order('full_name').then(({ data }) => setStudents(data ?? [])) }, [])
+  useEffect(() => {
+  async function loadStudents() {
+    const { data, error } = await supabase
+      .from('students')
+      .select('id, full_name, reg_no, class_name')
+      .order('class_name')
+      .order('full_name')
+
+    if (error) {
+      console.error('Attendance student loading error:', error)
+      setMsg(error.message)
+      return
+    }
+
+    console.log('Attendance students loaded:', data)
+    setStudents(data ?? [])
+  }
+
+  loadStudents()
+}, [])
   const classes = useMemo(() => Array.from(new Set(students.map(s => s.class_name).filter(Boolean))) as string[], [students])
   const pupils = students.filter(s => s.class_name === cls)
   useEffect(() => {
