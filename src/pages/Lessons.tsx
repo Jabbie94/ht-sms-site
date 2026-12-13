@@ -1,3 +1,4 @@
+import LessonNotes from './LessonNotes'
 import { useEffect, useState } from 'react'
 import { supabase, Role } from '../supabase'
 import { subjectsFor } from '../lib/subjects'
@@ -64,5 +65,5 @@ export default function Lessons({ role, userId }: { role: Role; userId: string }
           <td style={{ fontWeight: 700, color: st === 'Live now' ? '#166534' : undefined }}>{st}</td>
           <td>{st !== 'Ended' && <a href={l.meeting_url} target="_blank" rel="noopener noreferrer">Join lesson</a>}{' '}
             {canTeach && (l.teacher_id === userId || role !== 'teacher') && <button onClick={() => remove(l.id)}>Delete</button>}</td></tr> })}
-      </tbody></table>}</div></>)
+      </tbody></table>}</div><LessonNotes role={role} userId={userId} /></>)
 }
