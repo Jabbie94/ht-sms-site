@@ -1,142 +1,474 @@
+
 import { useEffect, useState } from 'react'
-import { supabase, getGrade, Role } from '../supabase'
+import { supabase, Role } from '../supabase'
 import { subjectsFor } from '../lib/subjects'
 
-export default function Results({ role, userId }: { role: Role; userId: string }) {
-  const [students, setStudents] = useState<any[]>([]); const [subjects, setSubjects] = useState<any[]>([]); const [rows, setRows] = useState<any[]>([]); const [gradeResults, setGradeResults] = useState<Record<string, any>>({});
-const [gradingYear, setGradingYear] = useState(2026);
-  const [sel, setSel] = useState({ student_id: '', subject_id: '', term: 1, year: new Date().getFullYear(), ca: 0, exam: 0 }); const [msg, setMsg] = useState('')
+type Student = {
+  id: string
+  full_name: string
+  reg_no: string
+  class_name: string | null
+  stream: string | null
+}
+
+type Subject = {
+  id: number
+  name: string
+}
+
+type GradeResult = {
+  g: string
+  r: string
+  isPass: boolean
+}
+
+export default function Results({
+  role,
+  userId
+}: {
+  role: Role
+  userId: string
+}) {
+  const [students, setStudents] = useState<Student[]>([])
+  const [subjects, setSubjects] = useState<Subject[]>([])
+  const [rows, setRows] = useState<any[]>([])
+  const [gradeResults, setGradeResults] = useState<
+    Record<string, GradeResult>
+  >({})
+  const [msg, setMsg] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  const [sel, setSel] = useState({
+    student_id: '',
+    subject_id: '',
+    term: 1,
+    year: new Date().getFullYear(),
+    ca: 0,
+    exam: 0
+  })
+
   const isExamOfficer = role === 'exam_officer'
-  const load = async () => {
-    const load = async () => {
-  const { data: studentData, error: studentError } = await supabase
-    .from('students')
-    .select('id, full_name, reg_no, class_name, stream')
-    .order('class_name')
-    .order('full_name')
 
-  if (studentError) {
-    setMsg(studentError.message)
-    return
-  }
+  // Load grades using the school's configurable grading scales.
+  async function loadGrades(
+    resultRows: any[],
+    studentList: Student[]
+  ) {
+    const studentMap = new Map(
+      studentList.map(student => [student.id, student])
+    )
 
-  const { data: resultData, error: resultError } = await supabase
-    .from('results')
-    .select('*, students(full_name), subjects(name)')
-    .order('year', { ascending: false })
+    const requiredYears = [
+      ...new Set(resultRows.map(r => Number(r.year)))
+    ]
 
-  if (resultError) {
-    setMsg(resultError.message)
-    return
-  }
+    const requiredLevels = [
+      ...new Set(
+        studentList
+          .map(student => {
+            const className = (student.class_name ?? '')
+              .trim()
+              .toUpperCase()
 
-  const studentList = studentData ?? []
-  const resultList = resultData ?? []
+            if (className.startsWith('JSS')) return 'JSS'
+            if (className.startsWith('SSS')) return 'SSS'
+            return null
+          })
+          .filter(Boolean)
+      )
+    ] as string[]
 
-  setStudents(studentList)
-  setRows(resultList)
-
-  await loadGrades(resultList, studentList)
-}}
-  async function loadGrades(resultRows: any[], studentList: any[]) {
-  const grades: Record<string, any> = {}
-
-  for (const r of resultRows) {
-    const student = studentList.find(s => s.id === r.student_id)
-
-    if (!student) continue
-
-    const level = student.class_name?.trim().toUpperCase().startsWith('JSS')
-      ? 'JSS'
-      : student.class_name?.trim().toUpperCase().startsWith('SSS')
-        ? 'SSS'
-        : null
-
-    if (!level) continue
-
-    const total = Number(r.ca) + Number(r.exam)
+    if (!requiredYears.length || !requiredLevels.length) {
+      setGradeResults({})
+      return
+    }
 
     const { data, error } = await supabase
       .from('grading_scales')
-      .select('grade_code, remark, is_pass')
-      .eq('academic_year', r.year)
-      .eq('level', level)
-      .lte('min_score', total)
-      .gte('max_score', total)
-      .maybeSingle()
+      .select(
+        'academic_year, level, grade_code, min_score, max_score, remark, is_pass'
+      )
+      .in('academic_year', requiredYears)
+      .in('level', requiredLevels)
 
     if (error) {
       console.error('Grade loading error:', error.message)
-      continue
+      setMsg(`Grade loading error: ${error.message}`)
+      return
     }
 
-    if (data) grades[r.id] = {
-      g: data.grade_code,
-      r: data.remark,
-      isPass: data.is_pass
+    const grades: Record<string, GradeResult> = {}
+
+    for (const result of resultRows) {
+      const student = studentMap.get(result.student_id)
+
+      if (!student) continue
+
+      const className = (student.class_name ?? '')
+        .trim()
+        .toUpperCase()
+
+      const level = className.startsWith('JSS')
+        ? 'JSS'
+        : className.startsWith('SSS')
+          ? 'SSS'
+          : null
+
+      if (!level) continue
+
+      const total = Number(result.ca) + Number(result.exam)
+
+      const matchingGrade = (data ?? []).find(
+        grade =>
+          Number(grade.academic_year) === Number(result.year) &&
+          grade.level === level &&
+          total >= Number(grade.min_score) &&
+          total <= Number(grade.max_score)
+      )
+
+      if (matchingGrade) {
+        grades[result.id] = {
+          g: matchingGrade.grade_code,
+          r: matchingGrade.remark,
+          isPass: matchingGrade.is_pass
+        }
+      }
     }
+
+    setGradeResults(grades)
   }
 
-  setGradeResults(grades)
-}
-  useEffect(() => { load() }, [])
+  // Load registered students and existing results.
+  async function load() {
+    setLoading(true)
+    setMsg('')
+
+    const { data: studentData, error: studentError } =
+      await supabase
+        .from('students')
+        .select('id, full_name, reg_no, class_name, stream')
+        .order('class_name')
+        .order('full_name')
+
+    if (studentError) {
+      console.error('Student loading error:', studentError)
+      setStudents([])
+      setMsg(`Cannot load students: ${studentError.message}`)
+      setLoading(false)
+      return
+    }
+
+    const studentList = (studentData ?? []) as Student[]
+    setStudents(studentList)
+
+    const { data: resultData, error: resultError } =
+      await supabase
+        .from('results')
+        .select('*, students(full_name), subjects(name)')
+        .order('year', { ascending: false })
+
+    if (resultError) {
+      console.error('Results loading error:', resultError)
+      setRows([])
+      setMsg(`Cannot load results: ${resultError.message}`)
+      setLoading(false)
+      return
+    }
+
+    const resultList = resultData ?? []
+    setRows(resultList)
+
+    await loadGrades(resultList, studentList)
+
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  // Load subjects according to the selected student's class and stream.
   async function pickStudent(id: string) {
-  const s = students.find(x => x.id === id)
+    const student = students.find(s => s.id === id)
 
-  setSel(prev => ({
-    ...prev,
-    student_id: id,
-    subject_id: ''
-  }))
+    setSel(prev => ({
+      ...prev,
+      student_id: id,
+      subject_id: ''
+    }))
 
-  setSubjects(
-    id
-      ? await subjectsFor(s?.class_name, s?.stream)
-      : []
-  )
-}
+    if (!id || !student) {
+      setSubjects([])
+      return
+    }
+
+    const subjectList = await subjectsFor(
+      student.class_name,
+      student.stream
+    )
+
+    setSubjects(subjectList ?? [])
+  }
+
+  // Save marks as a draft.
   async function save() {
-    if (!sel.student_id || !sel.subject_id) return setMsg('Choose a student and a subject.')
-    if (
-  sel.ca < 0 || sel.ca > 30 ||
-  sel.exam < 0 || sel.exam > 70
-) {
-  return setMsg('CA must be between 0 and 30. Examination must be between 0 and 70.')
-}
-    const { error } = await supabase.from('results').upsert({ ...sel, subject_id: +sel.subject_id, entered_by: userId, status: 'draft' }, { onConflict: 'student_id,subject_id,term,year' })
-    setMsg(error ? error.message : 'Saved as draft.'); load()
-  }
-  async function setStatus(id: string, status: string) {
-    const { error } = await supabase.from('results').update({ status }).eq('id', id)
-    if (error) setMsg(error.message)
-    load()
-  }
-  return (<>
-    <div className="card"><h2>Enter marks</h2>
-      <select value={sel.student_id} onChange={e => pickStudent(e.target.value)}><option value="">Student</option>{students.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.class_name ?? 'no class'})</option>)}</select>
-      <select value={sel.subject_id} disabled={!sel.student_id} onChange={e => setSel({ ...sel, subject_id: e.target.value })}><option value="">{sel.student_id ? 'Subject' : 'Choose a student first'}</option>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-      <select value={sel.term} onChange={e => setSel({ ...sel, term: +e.target.value })}>{[1,2,3].map(t => <option key={t} value={t}>Term {t}</option>)}</select>
-      <input
-  type="number"
-  min="0"
-  max="30"
-  placeholder="CA /30"
-  value={sel.ca}
-  onChange={e => setSel({ ...sel, ca: Number(e.target.value) })}
-/>
+    if (saving) return
 
-<input
-  type="number"
-  min="0"
-  max="70"
-  placeholder="Exam /70"
-  value={sel.exam}
-  onChange={e => setSel({ ...sel, exam: Number(e.target.value) })}
-/>
-      <button className="primary" onClick={save}>Save draft</button><p>{msg}</p></div>
-    <div className="card"><h2>Results</h2><table><thead><tr><th>Student</th><th>Subject</th><th>Term</th><th>Total</th><th>Grade</th><th>Status</th><th></th></tr></thead>
-      <tbody>{rows.map(r => { const t = +r.ca + +r.exam; return <tr key={r.id}><td>{r.students?.full_name}</td><td>{r.subjects?.name}</td><td>{r.term}/{r.year}</td>
-        <td>{t}</td><td>{gradeResults[r.id]?.g ?? 'Loading...'}</td><td>{r.status}</td>
-        <td>{isExamOfficer && r.status === 'draft' && <button onClick={() => setStatus(r.id, 'verified')}>Verify</button>}
-            {isExamOfficer && r.status === 'verified' && <button className="primary" onClick={() => setStatus(r.id, 'published')}>Publish</button>}</td></tr> })}</tbody></table></div></>)
+    if (!sel.student_id || !sel.subject_id) {
+      setMsg('Choose a student and a subject.')
+      return
+    }
+
+    if (
+      !Number.isInteger(sel.term) ||
+      sel.term < 1 ||
+      sel.term > 3
+    ) {
+      setMsg('Select a valid term.')
+      return
+    }
+
+    if (
+      !Number.isFinite(sel.ca) ||
+      !Number.isFinite(sel.exam) ||
+      sel.ca < 0 ||
+      sel.ca > 30 ||
+      sel.exam < 0 ||
+      sel.exam > 70
+    ) {
+      setMsg(
+        'CA must be between 0 and 30. Examination must be between 0 and 70.'
+      )
+      return
+    }
+
+    setSaving(true)
+    setMsg('')
+
+    const { error } = await supabase
+      .from('results')
+      .upsert(
+        {
+          ...sel,
+          subject_id: Number(sel.subject_id),
+          entered_by: userId,
+          status: 'draft'
+        },
+        {
+          onConflict: 'student_id,subject_id,term,year'
+        }
+      )
+
+    if (error) {
+      setMsg(`Unable to save marks: ${error.message}`)
+      setSaving(false)
+      return
+    }
+
+    setMsg('Marks saved successfully as a draft.')
+
+    await load()
+    setSaving(false)
+  }
+
+  // Examination officer verifies or publishes results.
+  async function setStatus(id: string, status: string) {
+    if (!isExamOfficer) return
+
+    const { error } = await supabase
+      .from('results')
+      .update({ status })
+      .eq('id', id)
+
+    if (error) {
+      setMsg(`Status update failed: ${error.message}`)
+      return
+    }
+
+    setMsg(`Result ${status} successfully.`)
+    await load()
+  }
+
+  return (
+    <>
+      <div className="card">
+        <h2>Enter marks</h2>
+
+        {msg && <p>{msg}</p>}
+
+        <select
+          value={sel.student_id}
+          onChange={e => pickStudent(e.target.value)}
+          disabled={loading}
+        >
+          <option value="">
+            {loading
+              ? 'Loading students...'
+              : students.length
+                ? 'Select student'
+                : 'No students available'}
+          </option>
+
+          {students.map(student => (
+            <option key={student.id} value={student.id}>
+              {student.full_name} ({student.class_name ?? 'No class'})
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={sel.subject_id}
+          disabled={!sel.student_id}
+          onChange={e =>
+            setSel(prev => ({
+              ...prev,
+              subject_id: e.target.value
+            }))
+          }
+        >
+          <option value="">
+            {sel.student_id ? 'Select subject' : 'Choose a student first'}
+          </option>
+
+          {subjects.map(subject => (
+            <option key={subject.id} value={subject.id}>
+              {subject.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={sel.term}
+          onChange={e =>
+            setSel(prev => ({
+              ...prev,
+              term: Number(e.target.value)
+            }))
+          }
+        >
+          {[1, 2, 3].map(term => (
+            <option key={term} value={term}>
+              Term {term}
+            </option>
+          ))}
+        </select>
+
+        <input
+          type="number"
+          min="0"
+          max="30"
+          placeholder="CA /30"
+          value={sel.ca}
+          onChange={e =>
+            setSel(prev => ({
+              ...prev,
+              ca: Number(e.target.value)
+            }))
+          }
+        />
+
+        <input
+          type="number"
+          min="0"
+          max="70"
+          placeholder="Exam /70"
+          value={sel.exam}
+          onChange={e =>
+            setSel(prev => ({
+              ...prev,
+              exam: Number(e.target.value)
+            }))
+          }
+        />
+
+        <button
+          className="primary"
+          onClick={save}
+          disabled={saving || loading}
+        >
+          {saving ? 'Saving...' : 'Save draft'}
+        </button>
+      </div>
+
+      <div className="card">
+        <h2>Results</h2>
+
+        {loading ? (
+          <p>Loading results...</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Subject</th>
+                <th>Term</th>
+                <th>Total</th>
+                <th>Grade</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {rows.map(result => {
+                const total =
+                  Number(result.ca) + Number(result.exam)
+
+                const grade = gradeResults[result.id]
+
+                return (
+                  <tr key={result.id}>
+                    <td>{result.students?.full_name}</td>
+                    <td>{result.subjects?.name}</td>
+                    <td>
+                      {result.term}/{result.year}
+                    </td>
+                    <td>{total}</td>
+                    <td>
+                      {grade
+                        ? `${grade.g} - ${grade.r}`
+                        : 'Grade unavailable'}
+                    </td>
+                    <td>{result.status}</td>
+
+                    <td>
+                      {isExamOfficer &&
+                        result.status === 'draft' && (
+                          <button
+                            onClick={() =>
+                              setStatus(result.id, 'verified')
+                            }
+                          >
+                            Verify
+                          </button>
+                        )}
+
+                      {isExamOfficer &&
+                        result.status === 'verified' && (
+                          <button
+                            className="primary"
+                            onClick={() =>
+                              setStatus(result.id, 'published')
+                            }
+                          >
+                            Publish
+                          </button>
+                        )}
+                    </td>
+                  </tr>
+                )
+              })}
+
+              {!rows.length && (
+                <tr>
+                  <td colSpan={7}>No results available.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </>
+  )
 }
