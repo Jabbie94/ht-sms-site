@@ -48,7 +48,11 @@ export default function Results({
     exam: 0
   })
 
-  const isExamOfficer = role === 'exam_officer'
+  const isTeacher = role === 'teacher'
+const isExamOfficer = role === 'exam_officer'
+const isPrincipal = role === 'principal'
+const isVicePrincipal = role === 'vice_principal'
+console.log('Results page role:', role)
 
   // Load grades using the school's configurable grading scales.
   async function loadGrades(
@@ -93,10 +97,16 @@ export default function Results({
       .in('level', requiredLevels)
 
     if (error) {
-      console.error('Grade loading error:', error.message)
-      setMsg(`Grade loading error: ${error.message}`)
-      return
-    }
+  console.error('FULL SUPABASE ERROR:', error)
+
+  setMsg(
+    `Update failed: ${JSON.stringify(
+      error,
+      Object.getOwnPropertyNames(error)
+    )}`
+  )
+  return
+}
 
     const grades: Record<string, GradeResult> = {}
 
@@ -273,126 +283,143 @@ export default function Results({
   }
 
   // Examination officer verifies or publishes results.
-  async function setStatus(id: string, status: string) {
-    if (!isExamOfficer) return
+ 
+async function setStatus(id: string, status: string) {
+  setMsg('Processing approval...')
 
-    const { error } = await supabase
-      .from('results')
-      .update({ status })
-      .eq('id', id)
+  console.log('Updating result:', { id, status, role })
 
-    if (error) {
-      setMsg(`Status update failed: ${error.message}`)
-      return
-    }
+  const { data, error } = await supabase
+    .from('results')
+    .update({ status })
+    .eq('id', id)
+    .select('id, status')
+    .single()
 
-    setMsg(`Result ${status} successfully.`)
-    await load()
+  if (error) {
+    console.error('Supabase approval error:', error)
+    setMsg(
+      `Update failed: ${error.message} | Code: ${error.code} | Details: ${error.details} | Hint: ${error.hint}`
+    )
+    return
   }
 
+  console.log('Update successful:', data)
+
+  setMsg(`Result successfully updated to ${data.status}.`)
+
+  await load()
+}
+
+
+  
   return (
     <>
-      <div className="card">
-        <h2>Enter marks</h2>
+      {isTeacher && (
+        <div className="card">
+          <h2>Enter marks</h2>
 
-        {msg && <p>{msg}</p>}
+          {msg && <p>{msg}</p>}
 
-        <select
-          value={sel.student_id}
-          onChange={e => pickStudent(e.target.value)}
-          disabled={loading}
-        >
-          <option value="">
-            {loading
-              ? 'Loading students...'
-              : students.length
-                ? 'Select student'
-                : 'No students available'}
-          </option>
-
-          {students.map(student => (
-            <option key={student.id} value={student.id}>
-              {student.full_name} ({student.class_name ?? 'No class'})
+          <select
+            value={sel.student_id}
+            onChange={e => pickStudent(e.target.value)}
+            disabled={loading}
+          >
+            <option value="">
+              {loading
+                ? 'Loading students...'
+                : students.length
+                  ? 'Select student'
+                  : 'No students available'}
             </option>
-          ))}
-        </select>
 
-        <select
-          value={sel.subject_id}
-          disabled={!sel.student_id}
-          onChange={e =>
-            setSel(prev => ({
-              ...prev,
-              subject_id: e.target.value
-            }))
-          }
-        >
-          <option value="">
-            {sel.student_id ? 'Select subject' : 'Choose a student first'}
-          </option>
+            {students.map(student => (
+              <option key={student.id} value={student.id}>
+                {student.full_name} ({student.class_name ?? 'No class'})
+              </option>
+            ))}
+          </select>
 
-          {subjects.map(subject => (
-            <option key={subject.id} value={subject.id}>
-              {subject.name}
+          <select
+            value={sel.subject_id}
+            disabled={!sel.student_id}
+            onChange={e =>
+              setSel(prev => ({
+                ...prev,
+                subject_id: e.target.value
+              }))
+            }
+          >
+            <option value="">
+              {sel.student_id ? 'Select subject' : 'Choose a student first'}
             </option>
-          ))}
-        </select>
 
-        <select
-          value={sel.term}
-          onChange={e =>
-            setSel(prev => ({
-              ...prev,
-              term: Number(e.target.value)
-            }))
-          }
-        >
-          {[1, 2, 3].map(term => (
-            <option key={term} value={term}>
-              Term {term}
-            </option>
-          ))}
-        </select>
+            {subjects.map(subject => (
+              <option key={subject.id} value={subject.id}>
+                {subject.name}
+              </option>
+            ))}
+          </select>
 
-        <input
-          type="number"
-          min="0"
-          max="30"
-          placeholder="CA /30"
-          value={sel.ca}
-          onChange={e =>
-            setSel(prev => ({
-              ...prev,
-              ca: Number(e.target.value)
-            }))
-          }
-        />
+          <select
+            value={sel.term}
+            onChange={e =>
+              setSel(prev => ({
+                ...prev,
+                term: Number(e.target.value)
+              }))
+            }
+          >
+            {[1, 2, 3].map(term => (
+              <option key={term} value={term}>
+                Term {term}
+              </option>
+            ))}
+          </select>
 
-        <input
-          type="number"
-          min="0"
-          max="70"
-          placeholder="Exam /70"
-          value={sel.exam}
-          onChange={e =>
-            setSel(prev => ({
-              ...prev,
-              exam: Number(e.target.value)
-            }))
-          }
-        />
+          <input
+            type="number"
+            min="0"
+            max="30"
+            placeholder="CA /30"
+            value={sel.ca}
+            onChange={e =>
+              setSel(prev => ({
+                ...prev,
+                ca: Number(e.target.value)
+              }))
+            }
+          />
 
-        <button
-          className="primary"
-          onClick={save}
-          disabled={saving || loading}
-        >
-          {saving ? 'Saving...' : 'Save draft'}
-        </button>
-      </div>
+          <input
+            type="number"
+            min="0"
+            max="70"
+            placeholder="Exam /70"
+            value={sel.exam}
+            onChange={e =>
+              setSel(prev => ({
+                ...prev,
+                exam: Number(e.target.value)
+              }))
+            }
+          />
+
+          <button
+            className="primary"
+            onClick={save}
+            disabled={saving || loading}
+          >
+            {saving ? 'Saving...' : 'Save draft'}
+          </button>
+        </div>
+      )}
 
       <div className="card">
         <h2>Results</h2>
+
+        {msg && <p>{msg}</p>}
 
         {loading ? (
           <p>Loading results...</p>
@@ -412,18 +439,14 @@ export default function Results({
 
             <tbody>
               {rows.map(result => {
-                const total =
-                  Number(result.ca) + Number(result.exam)
-
+                const total = Number(result.ca) + Number(result.exam)
                 const grade = gradeResults[result.id]
 
                 return (
                   <tr key={result.id}>
                     <td>{result.students?.full_name}</td>
                     <td>{result.subjects?.name}</td>
-                    <td>
-                      {result.term}/{result.year}
-                    </td>
+                    <td>{result.term}/{result.year}</td>
                     <td>{total}</td>
                     <td>
                       {grade
@@ -431,30 +454,31 @@ export default function Results({
                         : 'Grade unavailable'}
                     </td>
                     <td>{result.status}</td>
-
                     <td>
-                      {isExamOfficer &&
-                        result.status === 'draft' && (
-                          <button
-                            onClick={() =>
-                              setStatus(result.id, 'verified')
-                            }
-                          >
-                            Verify
-                          </button>
-                        )}
+                      {isExamOfficer && result.status === 'draft' && (
+                        <button
+                          onClick={() => setStatus(result.id, 'verified')}
+                        >
+                          Verify
+                        </button>
+                      )}
 
-                      {isExamOfficer &&
-                        result.status === 'verified' && (
-                          <button
-                            className="primary"
-                            onClick={() =>
-                              setStatus(result.id, 'published')
-                            }
-                          >
-                            Publish
-                          </button>
-                        )}
+                      {isPrincipal && result.status === 'verified' && (
+                        <button
+                          onClick={() => setStatus(result.id, 'approved')}
+                        >
+                          Approve
+                        </button>
+                      )}
+
+                      {isPrincipal && result.status === 'approved' && (
+                        <button
+                          className="primary"
+                          onClick={() => setStatus(result.id, 'published')}
+                        >
+                          Publish
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )

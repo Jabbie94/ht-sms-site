@@ -1,3 +1,4 @@
+import ApplicationDocs from './ApplicationDocs'
 import { useEffect, useState } from 'react'
 import { supabase, Role } from '../supabase'
 import { compressPhoto } from '../lib/photos'
@@ -13,12 +14,19 @@ export default function Students({ role }: { role: Role }) {
     if (canAdmit) setApps((await supabase.from('applications').select('*').eq('status','pending')).data ?? [])
   }
   useEffect(() => { load() }, [])
-  async function approve(a: any) {
+   async function approve(a: any) {
     const reg = `HT-${new Date().getFullYear()}-${String(list.length + 1).padStart(4, '0')}`
-    const { error } = await supabase.from('students').insert({ reg_no: reg, full_name: a.applicant_name, dob: a.dob, gender: a.gender,
-      class_name: a.class_applied, stream: a.stream ?? null, guardian_name: a.guardian_name, guardian_phone: a.guardian_phone, previous_school: a.previous_school })
-    if (error) return setMsg(error.message)
-    await supabase.from('applications').update({ status: 'approved' }).eq('id', a.id); setMsg(`Admitted as ${reg}`); load()
+    const { data: st, error } = await supabase.from('students').insert({ reg_no: reg, full_name: a.applicant_name, dob: a.dob, gender: a.gender,
+      class_name: a.class_applied, stream: a.stream ?? null, guardian_name: a.guardian_name, guardian_phone: a.guardian_phone, previous_school: a.previous_school }).select('id').single()
+    if (error || !st) return setMsg(error?.message ?? 'Could not admit the applicant.')
+    const passport = a.documents?.passport
+    if (passport) {
+      const path = `${st.id}.jpg`
+      const cp = await supabase.storage.from('application-docs').copy(passport, path, { destinationBucket: 'student-photos' })
+      if (!cp.error) await supabase.from('students').update({ photo_path: path }).eq('id', st.id)
+    }
+    await supabase.from('applications').update({ status: 'approved' }).eq('id', a.id)
+    setMsg(`Admitted as ${reg}`); load()
   }
   async function reject(a: any) { await supabase.from('applications').update({ status: 'rejected' }).eq('id', a.id); load() }
   async function setStream(st: any, stream: string) {
@@ -36,7 +44,7 @@ export default function Students({ role }: { role: Role }) {
   }
   return (<>
     {canAdmit && <div className="card"><h2>Pending applications</h2>{apps.length === 0 && <p>No pending applications.</p>}
-      <table><tbody>{apps.map(a => <tr key={a.id}><td>{a.applicant_name}</td><td>{a.class_applied}{a.stream ? ` (${a.stream})` : ''}</td><td>{a.guardian_phone}</td>
+      <table><tbody>{apps.map(a => <tr key={a.id}><td>{a.applicant_name}</td><td>{a.class_applied}{a.stream ? ` (${a.stream})` : ''}</td><td>{a.guardian_phone}<td><ApplicationDocs app={a} /></td></td>
         <td><button className="primary" onClick={() => approve(a)}>Admit</button> <button onClick={() => reject(a)}>Reject</button></td></tr>)}</tbody></table>
       <p className="ok">{msg}</p></div>}
     <div className="card"><h2>Student records ({list.length})</h2>
