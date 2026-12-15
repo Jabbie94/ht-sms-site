@@ -1,8 +1,8 @@
-
+import NotificationBell from './pages/NotificationBell'
 import { useEffect, useState } from 'react'
 import { supabase, Role } from './supabase'
 import Attendance from './pages/Attendance'
-import Lessons from './pages/Lessons'
+import Lessons from './pages/LessonRegister'
 import Admission from './pages/Admission'
 import Students from './pages/Students'
 import Results from './pages/Results'
@@ -396,9 +396,7 @@ export default function App() {
           <small>{name} ({role.replace('_', ' ')})</small>
         </div>
 
-        <button onClick={() => supabase.auth.signOut()}>
-          Sign out
-        </button>
+        <span><NotificationBell userId={user.id} /><button onClick={() => supabase.auth.signOut()}>Sign out</button></span>
       </header>
 
       <nav>
@@ -423,7 +421,11 @@ export default function App() {
           <Attendance role={role} userId={user.id} />
         )}
         {tab === 'lessons' && (
-          <Lessons role={role} userId={user.id} />
+          <Lessons
+            lesson={null}
+            onClose={() => setTab(NAV[role][0])}
+            onFinished={() => setTab(NAV[role][0])}
+          />
         )}
       </main>
 
