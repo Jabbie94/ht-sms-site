@@ -35,6 +35,7 @@ export default function Students({ role }: { role: Role }) {
   }
   async function upload(st: any, f?: File) {
     if (!f) return
+    
     try {
       const path = `${st.id}.jpg`
       const { error } = await supabase.storage.from('student-photos').upload(path, await compressPhoto(f), { upsert: true, contentType: 'image/jpeg' })
