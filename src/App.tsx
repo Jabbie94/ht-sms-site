@@ -2,7 +2,7 @@ import NotificationBell from './pages/NotificationBell'
 import { useEffect, useState } from 'react'
 import { supabase, Role } from './supabase'
 import Attendance from './pages/Attendance'
-import Lessons from './pages/LessonRegister'
+import Lessons from './pages/Lessons'
 import Admission from './pages/Admission'
 import Students from './pages/Students'
 import Results from './pages/Results'
@@ -420,13 +420,7 @@ export default function App() {
         {tab === 'attendance' && (
           <Attendance role={role} userId={user.id} />
         )}
-        {tab === 'lessons' && (
-          <Lessons
-            lesson={null}
-            onClose={() => setTab(NAV[role][0])}
-            onFinished={() => setTab(NAV[role][0])}
-          />
-        )}
+                {tab === 'lessons' && <Lessons role={role} userId={user.id} />}
       </main>
 
       <footer
