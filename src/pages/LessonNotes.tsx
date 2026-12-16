@@ -1,16 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase, Role } from '../supabase'
+import { subjectsFor } from '../lib/subjects'
 
 const CAN_TEACH: Role[] = ['teacher', 'vice_principal', 'principal']
 const MAX = 10 * 1024 * 1024
 const safe = (n: string) => n.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80)
-
-// Every subject offered at the class's level (all SSS streams included), because a lesson is taught to the whole class
-async function subjectsOf(cls: string): Promise<any[]> {
-  const a = await supabase.rpc('subjects_for_class', { cls })
-  if (!a.error && (a.data ?? []).length) return a.data
-  return (await supabase.from('subjects').select('*').order('name')).data ?? []
-}
 
 export default function LessonNotes({ role, userId }: { role: Role; userId: string }) {
   const canTeach = CAN_TEACH.includes(role)
@@ -26,14 +20,14 @@ export default function LessonNotes({ role, userId }: { role: Role; userId: stri
   }
   useEffect(() => { load() }, [])
   useEffect(() => {
-    if (canTeach) supabase.from('students').select('class_name').then(({ data }: any) =>
-      setClasses(Array.from(new Set((data ?? []).map((r: any) => r.class_name).filter(Boolean))).sort() as string[]))
+    if (canTeach) supabase.from('students').select('class_name').then(({ data }) =>
+      setClasses(Array.from(new Set((data ?? []).map(r => r.class_name).filter(Boolean))).sort() as string[]))
   }, [])
-  useEffect(() => { if (canTeach) subjectsOf(f.class_name).then(setSubjects) }, [f.class_name])
+  useEffect(() => { if (canTeach) subjectsFor(f.class_name).then(setSubjects) }, [f.class_name])
   useEffect(() => {
     if (!canTeach || !f.class_name) { setLessons([]); return }
     supabase.from('online_lessons').select('id, title, starts_at').eq('class_name', f.class_name)
-      .order('starts_at', { ascending: false }).limit(30).then(({ data }: any) => setLessons(data ?? []))
+      .order('starts_at', { ascending: false }).limit(30).then(({ data }) => setLessons(data ?? []))
   }, [f.class_name])
 
   async function save() {
@@ -86,3 +80,4 @@ export default function LessonNotes({ role, userId }: { role: Role; userId: stri
           {canTeach && (n.teacher_id === userId || role !== 'teacher') && <button onClick={() => remove(n)}>Delete</button>}</div></div>)}
       {!canTeach && <p>{msg}</p>}</div></>)
 }
+
