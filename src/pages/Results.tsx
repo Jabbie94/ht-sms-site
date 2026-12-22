@@ -22,6 +22,34 @@ type GradeResult = {
   isPass: boolean
 }
 
+
+function getGradeResult(score: number): GradeResult {
+  if (score >= 75) {
+    return { g: 'A1', r: 'Outstanding performance', isPass: true }
+  }
+  if (score >= 70) {
+    return { g: 'B2', r: 'Excellent performance', isPass: true }
+  }
+  if (score >= 65) {
+    return { g: 'B3', r: 'Very good performance', isPass: true }
+  }
+  if (score >= 60) {
+    return { g: 'C4', r: 'Good performance', isPass: true }
+  }
+  if (score >= 55) {
+    return { g: 'C5', r: 'Satisfactory performance', isPass: true }
+  }
+  if (score >= 50) {
+    return { g: 'C6', r: 'Credit achieved; satisfactory understanding', isPass: true }
+  }
+
+  return {
+    g: 'F9',
+    r: 'Fail; significant improvement required',
+    isPass: false
+  }
+}
+
 export default function Results({
   role,
   userId
@@ -55,99 +83,19 @@ const isVicePrincipal = role === 'vice_principal'
 console.log('Results page role:', role)
 
   // Load grades using the school's configurable grading scales.
-  async function loadGrades(
-    resultRows: any[],
-    studentList: Student[]
-  ) {
-    const studentMap = new Map(
-      studentList.map(student => [student.id, student])
-    )
+ 
+async function loadGrades(resultRows: any[]) {
+  const grades: Record<string, GradeResult> = {}
 
-    const requiredYears = [
-      ...new Set(resultRows.map(r => Number(r.year)))
-    ]
+  for (const result of resultRows) {
+    const total = Number(result.ca) + Number(result.exam)
 
-    const requiredLevels = [
-      ...new Set(
-        studentList
-          .map(student => {
-            const className = (student.class_name ?? '')
-              .trim()
-              .toUpperCase()
+    grades[result.id] = getGradeResult(total)
+  }
 
-            if (className.startsWith('JSS')) return 'JSS'
-            if (className.startsWith('SSS')) return 'SSS'
-            return null
-          })
-          .filter(Boolean)
-      )
-    ] as string[]
-
-    if (!requiredYears.length || !requiredLevels.length) {
-      setGradeResults({})
-      return
-    }
-
-    const { data, error } = await supabase
-      .from('grading_scales')
-      .select(
-        'academic_year, level, grade_code, min_score, max_score, remark, is_pass'
-      )
-      .in('academic_year', requiredYears)
-      .in('level', requiredLevels)
-
-    if (error) {
-  console.error('FULL SUPABASE ERROR:', error)
-
-  setMsg(
-    `Update failed: ${JSON.stringify(
-      error,
-      Object.getOwnPropertyNames(error)
-    )}`
-  )
-  return
+  setGradeResults(grades)
 }
 
-    const grades: Record<string, GradeResult> = {}
-
-    for (const result of resultRows) {
-      const student = studentMap.get(result.student_id)
-
-      if (!student) continue
-
-      const className = (student.class_name ?? '')
-        .trim()
-        .toUpperCase()
-
-      const level = className.startsWith('JSS')
-        ? 'JSS'
-        : className.startsWith('SSS')
-          ? 'SSS'
-          : null
-
-      if (!level) continue
-
-      const total = Number(result.ca) + Number(result.exam)
-
-      const matchingGrade = (data ?? []).find(
-        grade =>
-          Number(grade.academic_year) === Number(result.year) &&
-          grade.level === level &&
-          total >= Number(grade.min_score) &&
-          total <= Number(grade.max_score)
-      )
-
-      if (matchingGrade) {
-        grades[result.id] = {
-          g: matchingGrade.grade_code,
-          r: matchingGrade.remark,
-          isPass: matchingGrade.is_pass
-        }
-      }
-    }
-
-    setGradeResults(grades)
-  }
 
   // Load registered students and existing results.
   async function load() {
@@ -189,7 +137,7 @@ console.log('Results page role:', role)
     const resultList = resultData ?? []
     setRows(resultList)
 
-    await loadGrades(resultList, studentList)
+    await loadGrades(resultList)
 
     setLoading(false)
   }

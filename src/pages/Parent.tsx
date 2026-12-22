@@ -1,14 +1,63 @@
+
 import { useEffect, useMemo, useState } from 'react'
-import { supabase, grade } from '../supabase'
+import { supabase } from '../supabase'
 import { SCHOOL } from '../school'
 
-const REMARK: Record<string, string> = {
-  A1: 'Excellent', B2: 'Very good', B3: 'Good', C4: 'Credit', C5: 'Credit',
-  C6: 'Credit', D7: 'Pass', E8: 'Pass', F9: 'Fail',
+type GradeResult = {
+  code: string
+  remark: string
+  isPass: boolean
 }
+
+function getGrade(score: number): GradeResult {
+  if (score >= 75) return {
+    code: 'A1',
+    remark: 'Outstanding performance',
+    isPass: true
+  }
+
+  if (score >= 70) return {
+    code: 'B2',
+    remark: 'Excellent performance',
+    isPass: true
+  }
+
+  if (score >= 65) return {
+    code: 'B3',
+    remark: 'Very good performance',
+    isPass: true
+  }
+
+  if (score >= 60) return {
+    code: 'C4',
+    remark: 'Good performance',
+    isPass: true
+  }
+
+  if (score >= 55) return {
+    code: 'C5',
+    remark: 'Satisfactory performance',
+    isPass: true
+  }
+
+  if (score >= 50) return {
+    code: 'C6',
+    remark: 'Credit achieved; satisfactory understanding',
+    isPass: true
+  }
+
+  return {
+    code: 'F9',
+    remark: 'Fail; significant improvement required',
+    isPass: false
+  }
+}
+
 const colour = (g: string) =>
-  g.startsWith('A') ? '#166534' : g.startsWith('B') ? '#1d4ed8' :
-  g.startsWith('C') ? '#92400e' : g.startsWith('F') ? '#b91c1c' : '#9a3412'
+  g.startsWith('A') ? '#166534' :
+  g.startsWith('B') ? '#1d4ed8' :
+  g.startsWith('C') ? '#92400e' :
+  '#b91c1c'
 
 const css = `
 .rc{max-width:920px;margin:0 auto}
@@ -30,10 +79,12 @@ const css = `
 .rc-bar{display:flex;gap:10px;align-items:center;margin-bottom:6px}
 .rc-foot{margin-top:26px;display:flex;justify-content:space-between;font-size:12px;color:#555}
 .rc-sign{border-top:1px solid #333;padding-top:4px;min-width:200px;text-align:center}
+.rc-table-wrap{width:100%;overflow-x:auto}
 @media print{
   header,nav,.noprint{display:none!important}
   body{background:#fff}
   .rc-term{break-inside:avoid}
+  .rc-table-wrap{overflow:visible}
 }`
 
 export default function Parent() {
@@ -42,38 +93,64 @@ export default function Parent() {
   const [term, setTerm] = useState('all')
 
   useEffect(() => {
-    supabase.from('results')
-      .select('*, students(full_name, reg_no, class_name), subjects(name)')
-      .eq('status', 'published')
-      .order('year', { ascending: false })
-      .then(({ data, error }) => {
-        if (error) console.error(error.message)
-        setRows(data ?? []); setLoading(false)
-      })
+    async function loadResults() {
+      const { data, error } = await supabase
+        .from('results')
+        .select('*, students(full_name, reg_no, class_name), subjects(name)')
+        .eq('status', 'published')
+        .order('year', { ascending: false })
+
+      if (error) {
+        console.error('Parent results loading error:', error.message)
+      }
+
+      setRows(data ?? [])
+      setLoading(false)
+    }
+
+    void loadResults()
   }, [])
 
-  const termList = useMemo(() => Array.from(new Set(rows.map(r => r.term))).sort(), [rows])
+  const termList = useMemo(
+    () => Array.from(new Set(rows.map(r => r.term))).sort(),
+    [rows]
+  )
 
   const pupils = useMemo(() => {
     const m = new Map<string, any>()
-    rows.filter(r => term === 'all' || String(r.term) === term).forEach(r => {
-      if (!m.has(r.student_id)) m.set(r.student_id, { info: r.students, groups: new Map<string, any[]>() })
-      const k = `${r.year}|${r.term}`
-      const g = m.get(r.student_id).groups
-      if (!g.has(k)) g.set(k, [])
-      g.get(k).push(r)
-    })
+
+    rows
+      .filter(r => term === 'all' || String(r.term) === term)
+      .forEach(r => {
+        if (!m.has(r.student_id)) {
+          m.set(r.student_id, {
+            info: r.students,
+            groups: new Map<string, any[]>()
+          })
+        }
+
+        const k = `${r.year}|${r.term}`
+        const g = m.get(r.student_id).groups
+
+        if (!g.has(k)) g.set(k, [])
+        g.get(k).push(r)
+      })
+
     return Array.from(m.values()).map(p => ({
       info: p.info,
       terms: Array.from(p.groups.entries() as Iterable<[string, any[]]>)
-        .map(([k, list]) => { const [y, t] = k.split('|'); return { y: +y, t: +t, list } })
-        .sort((a, b) => b.y - a.y || a.t - b.t),
+        .map(([k, list]) => {
+          const [y, t] = k.split('|')
+          return { y: +y, t: +t, list }
+        })
+        .sort((a, b) => b.y - a.y || a.t - b.t)
     }))
   }, [rows, term])
 
   return (
     <div className="card rc">
       <style>{css}</style>
+
       <div className="rc-head">
         <img src={SCHOOL.badge} alt="" />
         <div>
@@ -82,19 +159,29 @@ export default function Parent() {
           <p><i>{SCHOOL.motto}</i></p>
         </div>
       </div>
+
       <h3 className="rc-title">Student progress report</h3>
 
       <div className="rc-bar noprint">
         <select value={term} onChange={e => setTerm(e.target.value)}>
           <option value="all">All terms</option>
-          {termList.map(t => <option key={t} value={String(t)}>Term {t}</option>)}
+          {termList.map(t => (
+            <option key={t} value={String(t)}>
+              Term {t}
+            </option>
+          ))}
         </select>
-        <button className="primary" onClick={() => window.print()}>Print report</button>
+
+        <button className="primary" onClick={() => window.print()}>
+          Print report
+        </button>
       </div>
 
       {loading && <p>Loading results...</p>}
-      {!loading && pupils.length === 0 &&
-        <p>No published results yet. If your child is missing, ask the school office to link your account.</p>}
+
+      {!loading && pupils.length === 0 && (
+        <p>No published results yet. If your child is missing, ask the school office to link your account.</p>
+      )}
 
       {pupils.map((p, i) => (
         <div key={i}>
@@ -103,39 +190,80 @@ export default function Parent() {
             <span><b>Reg. no.:</b> {p.info?.reg_no}</span>
             <span><b>Class:</b> {p.info?.class_name}</span>
           </div>
+
           {p.terms.map(tm => {
-            const list = [...tm.list].sort((a, b) => (a.subjects?.name ?? '').localeCompare(b.subjects?.name ?? ''))
-            const total = list.reduce((s, r) => s + (+r.ca + +r.exam), 0)
+            const list = [...tm.list].sort(
+              (a, b) =>
+                (a.subjects?.name ?? '').localeCompare(
+                  b.subjects?.name ?? ''
+                )
+            )
+
+            const total = list.reduce(
+              (s, r) => s + Number(r.ca) + Number(r.exam),
+              0
+            )
+
             const avg = list.length ? total / list.length : 0
+
             return (
               <div className="rc-term" key={`${tm.y}${tm.t}`}>
                 <h4>Term {tm.t}, {tm.y}</h4>
-                <table>
-                  <thead><tr>
-                    <th>Subject</th><th className="num">CA (40)</th><th className="num">Exam (60)</th>
-                    <th className="num">Total (100)</th><th className="num">Grade</th><th>Remark</th>
-                  </tr></thead>
-                  <tbody>
-                    {list.map(r => {
-                      const t = +r.ca + +r.exam; const g = String(grade(t))
-                      return (
-                        <tr key={r.id}>
-                          <td>{r.subjects?.name}</td>
-                          <td className="num">{r.ca}</td>
-                          <td className="num">{r.exam}</td>
-                          <td className="num"><b>{t}</b></td>
-                          <td className="num" style={{ color: colour(g), fontWeight: 700 }}>{g}</td>
-                          <td>{REMARK[g] ?? ''}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                  <tfoot><tr>
-                    <td colSpan={3}>Term total ({list.length} subjects)</td>
-                    <td className="num">{total}</td>
-                    <td className="num" colSpan={2}>Average: {avg.toFixed(1)}%</td>
-                  </tr></tfoot>
-                </table>
+
+                <div className="rc-table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Subject</th>
+                        <th className="num">CA (30)</th>
+                        <th className="num">Exam (70)</th>
+                        <th className="num">Total (100)</th>
+                        <th className="num">Grade</th>
+                        <th>Remark</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {list.map(r => {
+                        const score = Number(r.ca) + Number(r.exam)
+                        const result = getGrade(score)
+
+                        return (
+                          <tr key={r.id}>
+                            <td>{r.subjects?.name}</td>
+                            <td className="num">{r.ca}</td>
+                            <td className="num">{r.exam}</td>
+                            <td className="num"><b>{score}</b></td>
+
+                            <td
+                              className="num"
+                              style={{
+                                color: colour(result.code),
+                                fontWeight: 700
+                              }}
+                            >
+                              {result.code}
+                            </td>
+
+                            <td>{result.remark}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+
+                    <tfoot>
+                      <tr>
+                        <td colSpan={3}>
+                          Term total ({list.length} subjects)
+                        </td>
+                        <td className="num">{total}</td>
+                        <td className="num" colSpan={2}>
+                          Average: {avg.toFixed(1)}%
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               </div>
             )
           })}
