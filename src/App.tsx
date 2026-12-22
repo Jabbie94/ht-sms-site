@@ -49,7 +49,8 @@ export default function App() {
   const [name, setName] = useState('')
   const [tab, setTab] = useState<Tab>('apply')
   const [mode, setMode] = useState<'in' | 'up'>('in')
-
+const [registrationRole, setRegistrationRole] =
+  useState<'parent' | 'teacher' | 'student'>('parent')
   const [recovery, setRecovery] = useState(false)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -135,8 +136,11 @@ export default function App() {
             email: f.email,
             password: f.password,
             options: {
-              data: { full_name: f.full_name }
-            }
+  data: {
+    full_name: f.full_name.trim(),
+    requested_role: registrationRole
+  }
+}
           })
 
       if (result.error) {
@@ -305,7 +309,7 @@ export default function App() {
 
         <main>
           <div className="card">
-            <h2>{mode === 'in' ? 'Sign in' : 'Create parent account'}</h2>
+            <h2>{mode === 'in' ? 'Sign in' : 'Create account'}</h2>
 
             {mode === 'up' && (
               <input
@@ -316,7 +320,19 @@ export default function App() {
                 }
               />
             )}
-
+<select
+  value={registrationRole}
+  onChange={e =>
+    setRegistrationRole(
+      e.target.value as 'parent' | 'teacher' | 'student'
+    )
+  }
+  disabled={loading}
+>
+  <option value="parent">Parent</option>
+  <option value="teacher">Teacher</option>
+  <option value="student">Student</option>
+</select>
             <input
               placeholder="Email"
               type="email"
@@ -362,7 +378,7 @@ export default function App() {
                 }}
               >
                 {mode === 'in'
-                  ? 'New parent? Register'
+                  ? 'New user? Register'
                   : 'Back to sign in'}
               </button>
             </p>

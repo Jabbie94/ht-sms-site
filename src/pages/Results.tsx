@@ -1,3 +1,4 @@
+import CorrectionHistory from './CorrectionHistory'
 import { useEffect, useState } from 'react'
 import ReportSigning from './ReportSigning'
 import { supabase, Role } from '../supabase'
@@ -69,6 +70,10 @@ export default function Results({
 const [correctingId, setCorrectingId] = useState<string | null>(null)
 const [newCA, setNewCA] = useState(0)
 const [newExam, setNewExam] = useState(0)
+const [editingId, setEditingId] = useState<string | null>(null)
+const [editCA, setEditCA] = useState(0)
+const [editExam, setEditExam] = useState(0)
+const [editing, setEditing] = useState(false)
 const [correctionReason, setCorrectionReason] = useState('')
 const [correcting, setCorrecting] = useState(false)
   const [sel, setSel] = useState({
@@ -318,7 +323,46 @@ async function correctMarks(id: string) {
   await load()
   setCorrecting(false)
 }
-  
+  async function updateTeacherMarks(id: string) {
+  if (editing) return
+
+  if (
+    !Number.isFinite(editCA) ||
+    !Number.isFinite(editExam) ||
+    editCA < 0 ||
+    editCA > 30 ||
+    editExam < 0 ||
+    editExam > 70
+  ) {
+    setMsg('CA must be 0–30 and examination must be 0–70.')
+    return
+  }
+
+  setEditing(true)
+  setMsg('Updating draft marks...')
+
+  const { error } = await supabase.rpc(
+    'teacher_update_draft_marks',
+    {
+      p_result_id: id,
+      p_new_ca: editCA,
+      p_new_exam: editExam
+    }
+  )
+
+  if (error) {
+    console.error('Teacher mark update error:', error)
+    setMsg(`Unable to update marks: ${error.message}`)
+    setEditing(false)
+    return
+  }
+
+  setMsg('Draft marks updated successfully.')
+  setEditingId(null)
+
+  await load()
+  setEditing(false)
+}
   return (
     <>
       {isTeacher && (
@@ -461,6 +505,66 @@ async function correctMarks(id: string) {
                     </td>
                     <td>{result.status}</td>
                     <td>
+                      {isTeacher && result.status === 'draft' &&
+  result.entered_by === userId && (
+    <button
+      onClick={() => {
+        setEditingId(
+          editingId === result.id ? null : result.id
+        )
+        setEditCA(Number(result.ca))
+        setEditExam(Number(result.exam))
+        setMsg('')
+      }}
+    >
+      {editingId === result.id ? 'Cancel editing' : 'Edit marks'}
+    </button>
+    
+)}
+
+{isTeacher &&
+  editingId === result.id &&
+  result.status === 'draft' &&
+  result.entered_by === userId && (
+    <div className="card">
+      <h3>Edit draft marks</h3>
+
+      <label>CA /30</label>
+      <input
+        type="number"
+        min="0"
+        max="30"
+        value={editCA}
+        onChange={e => setEditCA(Number(e.target.value))}
+        disabled={editing}
+      />
+
+      <label>Examination /70</label>
+      <input
+        type="number"
+        min="0"
+        max="70"
+        value={editExam}
+        onChange={e => setEditExam(Number(e.target.value))}
+        disabled={editing}
+      />
+
+      <button
+        className="primary"
+        onClick={() => updateTeacherMarks(result.id)}
+        disabled={editing}
+      >
+        {editing ? 'Updating...' : 'Save changes'}
+      </button>
+
+      <button
+        onClick={() => setEditingId(null)}
+        disabled={editing}
+      >
+        Cancel
+      </button>
+    </div>
+)}
                       {isPrincipal && (
   <button
     onClick={() => {
@@ -563,7 +667,7 @@ async function correctMarks(id: string) {
             </div>
 
       <ReportSigning role={role} userId={userId} />
-
+<CorrectionHistory role={role} />
     </>
   )
 }
