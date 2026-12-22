@@ -1,5 +1,5 @@
-
 import { useEffect, useState } from 'react'
+import ReportSigning from './ReportSigning'
 import { supabase, Role } from '../supabase'
 import { subjectsFor } from '../lib/subjects'
 
@@ -66,7 +66,11 @@ export default function Results({
   const [msg, setMsg] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-
+const [correctingId, setCorrectingId] = useState<string | null>(null)
+const [newCA, setNewCA] = useState(0)
+const [newExam, setNewExam] = useState(0)
+const [correctionReason, setCorrectionReason] = useState('')
+const [correcting, setCorrecting] = useState(false)
   const [sel, setSel] = useState({
     student_id: '',
     subject_id: '',
@@ -204,19 +208,14 @@ async function loadGrades(resultRows: any[]) {
     setSaving(true)
     setMsg('')
 
-    const { error } = await supabase
-      .from('results')
-      .upsert(
-        {
-          ...sel,
-          subject_id: Number(sel.subject_id),
-          entered_by: userId,
-          status: 'draft'
-        },
-        {
-          onConflict: 'student_id,subject_id,term,year'
-        }
-      )
+   const { error } = await supabase
+  .from('results')
+  .insert({
+    ...sel,
+    subject_id: Number(sel.subject_id),
+    entered_by: userId,
+    status: 'draft'
+  })
 
     if (error) {
       setMsg(`Unable to save marks: ${error.message}`)
@@ -232,34 +231,93 @@ async function loadGrades(resultRows: any[]) {
 
   // Examination officer verifies or publishes results.
  
-async function setStatus(id: string, status: string) {
+async function setStatus(
+  id: string,
+  status: 'verified' | 'approved' | 'published'
+) {
   setMsg('Processing approval...')
 
-  console.log('Updating result:', { id, status, role })
+  let functionName = ''
 
-  const { data, error } = await supabase
-    .from('results')
-    .update({ status })
-    .eq('id', id)
-    .select('id, status')
-    .single()
-
-  if (error) {
-    console.error('Supabase approval error:', error)
-    setMsg(
-      `Update failed: ${error.message} | Code: ${error.code} | Details: ${error.details} | Hint: ${error.hint}`
-    )
+  if (status === 'verified' && isExamOfficer) {
+    functionName = 'exam_officer_verify_result'
+  } else if (status === 'approved' && isPrincipal) {
+    functionName = 'principal_approve_result'
+  } else if (status === 'published' && isPrincipal) {
+    functionName = 'principal_publish_result'
+  } else {
+    setMsg('You are not authorised to perform this action.')
     return
   }
 
-  console.log('Update successful:', data)
+  const { error } = await supabase.rpc(functionName, {
+    p_result_id: id
+  })
 
-  setMsg(`Result successfully updated to ${data.status}.`)
+  if (error) {
+    setMsg(`Update failed: ${error.message}`)
+    return
+  }
+
+  setMsg(`Result successfully updated to ${status}.`)
 
   await load()
 }
 
+async function correctMarks(id: string) {
+  if (correcting) return
 
+  if (!correctionReason.trim()) {
+    setMsg('Enter a reason for correcting these marks.')
+    return
+  }
+
+  if (
+    !Number.isFinite(newCA) ||
+    !Number.isFinite(newExam) ||
+    newCA < 0 ||
+    newCA > 30 ||
+    newExam < 0 ||
+    newExam > 70
+  ) {
+    setMsg('CA must be 0–30 and examination must be 0–70.')
+    return
+  }
+
+  setCorrecting(true)
+  setMsg('Submitting mark correction...')
+
+  const { error } = await supabase.rpc(
+    'principal_correct_result_marks',
+    {
+      p_result_id: id,
+      p_new_ca: newCA,
+      p_new_exam: newExam,
+      p_reason: correctionReason.trim()
+    }
+  )
+
+ if (error) {
+  console.error('FULL SAVE ERROR:', error)
+
+  setMsg(
+    `Save failed: ${error.message} | Code: ${error.code} | Details: ${error.details} | Hint: ${error.hint}`
+  )
+
+  setSaving(false)
+  return
+}
+
+  setMsg('Marks corrected successfully. The correction has been recorded.')
+
+  setCorrectingId(null)
+  setCorrectionReason('')
+  setNewCA(0)
+  setNewExam(0)
+
+  await load()
+  setCorrecting(false)
+}
   
   return (
     <>
@@ -403,6 +461,21 @@ async function setStatus(id: string, status: string) {
                     </td>
                     <td>{result.status}</td>
                     <td>
+                      {isPrincipal && (
+  <button
+    onClick={() => {
+      setCorrectingId(
+        correctingId === result.id ? null : result.id
+      )
+      setNewCA(Number(result.ca))
+      setNewExam(Number(result.exam))
+      setCorrectionReason('')
+      setMsg('')
+    }}
+  >
+    {correctingId === result.id ? 'Cancel correction' : 'Correct marks'}
+  </button>
+)}
                       {isExamOfficer && result.status === 'draft' && (
                         <button
                           onClick={() => setStatus(result.id, 'verified')}
@@ -426,7 +499,54 @@ async function setStatus(id: string, status: string) {
                         >
                           Publish
                         </button>
+                        
                       )}
+                      {isPrincipal && correctingId === result.id && (
+  <div className="card">
+    <h3>Correct marks</h3>
+
+    <p>
+      Student: {result.students?.full_name}
+    </p>
+
+    <label>CA /30</label>
+    <input
+      type="number"
+      min="0"
+      max="30"
+      value={newCA}
+      onChange={e => setNewCA(Number(e.target.value))}
+      disabled={correcting}
+    />
+
+    <label>Examination /70</label>
+    <input
+      type="number"
+      min="0"
+      max="70"
+      value={newExam}
+      onChange={e => setNewExam(Number(e.target.value))}
+      disabled={correcting}
+    />
+
+    <label>Reason for correction</label>
+    <textarea
+      value={correctionReason}
+      maxLength={500}
+      onChange={e => setCorrectionReason(e.target.value)}
+      placeholder="Explain why these marks are being corrected."
+      disabled={correcting}
+    />
+
+    <button
+      className="primary"
+      onClick={() => correctMarks(result.id)}
+      disabled={correcting}
+    >
+      {correcting ? 'Correcting...' : 'Save correction'}
+    </button>
+  </div>
+)}
                     </td>
                   </tr>
                 )
@@ -440,7 +560,10 @@ async function setStatus(id: string, status: string) {
             </tbody>
           </table>
         )}
-      </div>
+            </div>
+
+      <ReportSigning role={role} userId={userId} />
+
     </>
   )
 }
