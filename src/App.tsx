@@ -13,6 +13,7 @@ import Scan from './pages/Scan'
 import ReportCards from './pages/ReportCards'
 import StudentAuth from './pages/StudentAuth'
 import StudentCodes from './pages/StudentCodes'
+import SecurityLog from './pages/SecurityLog'
 import { SCHOOL } from './school'
 
 type Tab =
@@ -26,10 +27,11 @@ type Tab =
   | 'lessons'
   | 'reports'
   | 'codes'
+  | 'security'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes'],
-  vice_principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes'],
+  principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security'],
+  vice_principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security'],
   admission_officer: ['students', 'idcards', 'codes'],
   exam_officer: ['results', 'reports', 'scan'],
   teacher: ['results', 'scan', 'attendance', 'lessons'],
@@ -48,7 +50,8 @@ const LABEL: Record<Tab, string> = {
   attendance: 'Attendance',
   lessons: 'Online lessons',
   reports: 'Report cards',
-  codes: 'Student codes'
+  codes: 'Student codes',
+  security: 'Security log'
 }
 
 export default function App() {
@@ -458,6 +461,7 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'family' && <Parent />}
         {tab === 'reports' && <ReportCards />}
         {tab === 'codes' && <StudentCodes />}
+        {tab === 'security' && <SecurityLog />}
         {tab === 'scan' && <Scan userId={user.id} />}
         {tab === 'idcards' && <IdCards />}
         {tab === 'attendance' && (
