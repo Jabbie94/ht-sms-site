@@ -14,6 +14,9 @@ import ReportCards from './pages/ReportCards'
 import StudentAuth from './pages/StudentAuth'
 import StudentCodes from './pages/StudentCodes'
 import SecurityLog from './pages/SecurityLog'
+import NotifyParents from './pages/NotifyParents'
+import AbsenceWatch from './pages/AbsenceWatch'
+import MessagesToSend from './pages/MessagesToSend'
 import { SCHOOL } from './school'
 
 type Tab =
@@ -28,12 +31,15 @@ type Tab =
   | 'reports'
   | 'codes'
   | 'security'
+  | 'notify'
+  | 'watch'
+  | 'outbox'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security'],
-  vice_principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security'],
-  admission_officer: ['students', 'idcards', 'codes'],
-  exam_officer: ['results', 'reports', 'scan'],
+  principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
+  vice_principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
+  admission_officer: ['students', 'idcards', 'codes', 'watch', 'outbox'],
+  exam_officer: ['results', 'reports', 'scan', 'notify'],
   teacher: ['results', 'scan', 'attendance', 'lessons'],
   bursar: ['students'],
   parent: ['family', 'attendance', 'lessons'],
@@ -51,7 +57,10 @@ const LABEL: Record<Tab, string> = {
   lessons: 'Online lessons',
   reports: 'Report cards',
   codes: 'Student codes',
-  security: 'Security log'
+  security: 'Security log',
+  notify: 'Notify parents',
+  watch: 'Absence watch',
+  outbox: 'Messages to send'
 }
 
 export default function App() {
@@ -462,6 +471,9 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'reports' && <ReportCards />}
         {tab === 'codes' && <StudentCodes />}
         {tab === 'security' && <SecurityLog />}
+        {tab === 'notify' && <NotifyParents />}
+        {tab === 'watch' && <AbsenceWatch />}
+        {tab === 'outbox' && <MessagesToSend />}
         {tab === 'scan' && <Scan userId={user.id} />}
         {tab === 'idcards' && <IdCards />}
         {tab === 'attendance' && (
