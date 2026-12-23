@@ -1,3 +1,4 @@
+import StudentResults from './pages/StudentResults'
 import NotificationBell from './pages/NotificationBell'
 import { useEffect, useState } from 'react'
 import { supabase, Role } from './supabase'
@@ -9,6 +10,9 @@ import Results from './pages/Results'
 import Parent from './pages/Parent'
 import IdCards from './pages/IdCards'
 import Scan from './pages/Scan'
+import ReportCards from './pages/ReportCards'
+import StudentAuth from './pages/StudentAuth'
+import StudentCodes from './pages/StudentCodes'
 import { SCHOOL } from './school'
 
 type Tab =
@@ -20,16 +24,18 @@ type Tab =
   | 'idcards'
   | 'attendance'
   | 'lessons'
+  | 'reports'
+  | 'codes'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'results', 'scan', 'idcards', 'attendance', 'lessons'],
-  vice_principal: ['students', 'results', 'scan', 'idcards', 'attendance', 'lessons'],
-  admission_officer: ['students', 'idcards'],
-  exam_officer: ['results', 'scan'],
+  principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes'],
+  vice_principal: ['students', 'results', 'reports', 'scan', 'idcards', 'attendance', 'lessons', 'codes'],
+  admission_officer: ['students', 'idcards', 'codes'],
+  exam_officer: ['results', 'reports', 'scan'],
   teacher: ['results', 'scan', 'attendance', 'lessons'],
   bursar: ['students'],
   parent: ['family', 'attendance', 'lessons'],
-  student: ['family', 'attendance', 'lessons']
+  student: ['results', 'attendance', 'lessons']
 }
 
 const LABEL: Record<Tab, string> = {
@@ -40,7 +46,9 @@ const LABEL: Record<Tab, string> = {
   scan: 'Scan marks',
   idcards: 'ID cards',
   attendance: 'Attendance',
-  lessons: 'Online lessons'
+  lessons: 'Online lessons',
+  reports: 'Report cards',
+  codes: 'Student codes'
 }
 
 export default function App() {
@@ -49,8 +57,9 @@ export default function App() {
   const [name, setName] = useState('')
   const [tab, setTab] = useState<Tab>('apply')
   const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [studentScreen, setStudentScreen] = useState(false)
 const [registrationRole, setRegistrationRole] =
-  useState<'parent' | 'teacher' | 'student'>('parent')
+  useState<'parent' | 'teacher'>('parent')
   const [recovery, setRecovery] = useState(false)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -191,8 +200,8 @@ const [registrationRole, setRegistrationRole] =
   async function updatePassword() {
     setMsg('')
 
-    if (newPassword.length < 6) {
-      setMsg('Your new password must contain at least 6 characters.')
+    if (newPassword.length < 10) {
+      setMsg('Your new password must contain at least 10 characters.')
       return
     }
 
@@ -285,6 +294,11 @@ const [registrationRole, setRegistrationRole] =
     )
   }
 
+  // Student sign in / activation screen.
+  if (!user && studentScreen) {
+    return <StudentAuth onBack={() => setStudentScreen(false)} />
+  }
+
   // Login and registration screen.
   if (!user) {
     return (
@@ -320,19 +334,20 @@ const [registrationRole, setRegistrationRole] =
                 }
               />
             )}
+{mode === 'up' && (
 <select
   value={registrationRole}
   onChange={e =>
     setRegistrationRole(
-      e.target.value as 'parent' | 'teacher' | 'student'
+      e.target.value as 'parent' | 'teacher'
     )
   }
   disabled={loading}
 >
   <option value="parent">Parent</option>
   <option value="teacher">Teacher</option>
-  <option value="student">Student</option>
 </select>
+)}
             <input
               placeholder="Email"
               type="email"
@@ -383,6 +398,12 @@ const [registrationRole, setRegistrationRole] =
               </button>
             </p>
 
+            <p>
+              <button onClick={() => setStudentScreen(true)}>
+                Student sign in or activation
+              </button>
+            </p>
+
             <p className="err">{msg}</p>
           </div>
 
@@ -429,14 +450,20 @@ const [registrationRole, setRegistrationRole] =
 
       <main>
         {tab === 'students' && <Students role={role} />}
-        {tab === 'results' && <Results role={role} userId={user.id} />}
+        {tab === 'results' && (
+  role === 'student'
+    ? <StudentResults userId={user.id} />
+    : <Results role={role} userId={user.id} />
+)}
         {tab === 'family' && <Parent />}
+        {tab === 'reports' && <ReportCards />}
+        {tab === 'codes' && <StudentCodes />}
         {tab === 'scan' && <Scan userId={user.id} />}
         {tab === 'idcards' && <IdCards />}
         {tab === 'attendance' && (
           <Attendance role={role} userId={user.id} />
         )}
-                {tab === 'lessons' && <Lessons role={role} userId={user.id} />}
+        {tab === 'lessons' && <Lessons role={role} userId={user.id} />}
       </main>
 
       <footer

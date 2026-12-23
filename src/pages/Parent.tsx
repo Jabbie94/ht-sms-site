@@ -92,25 +92,58 @@ export default function Parent() {
   const [loading, setLoading] = useState(true)
   const [term, setTerm] = useState('all')
 
-  useEffect(() => {
-    async function loadResults() {
+ useEffect(() => {
+  let active = true
+
+  async function loadResults() {
+    setLoading(true)
+
+    try {
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser()
+
+      if (authError || !authData.user) {
+        throw new Error('Unable to verify parent account.')
+      }
+
+      const { data: links, error: linksError } = await supabase
+        .from('parent_students')
+        .select('student_id')
+        .eq('parent_id', authData.user.id)
+
+      if (linksError) throw linksError
+
+      const studentIds = (links ?? []).map(link => link.student_id)
+
+      if (studentIds.length === 0) {
+        if (active) setRows([])
+        return
+      }
+
       const { data, error } = await supabase
         .from('results')
         .select('*, students(full_name, reg_no, class_name), subjects(name)')
         .eq('status', 'published')
+        .in('student_id', studentIds)
         .order('year', { ascending: false })
 
-      if (error) {
-        console.error('Parent results loading error:', error.message)
-      }
+      if (error) throw error
 
-      setRows(data ?? [])
-      setLoading(false)
+      if (active) setRows(data ?? [])
+    } catch (error) {
+      console.error('Parent results loading error:', error)
+      if (active) setRows([])
+    } finally {
+      if (active) setLoading(false)
     }
+  }
 
-    void loadResults()
-  }, [])
+  void loadResults()
 
+  return () => {
+    active = false
+  }
+}, [])
   const termList = useMemo(
     () => Array.from(new Set(rows.map(r => r.term))).sort(),
     [rows]

@@ -45,7 +45,10 @@ export default function LessonNotes({ role, userId }: { role: Role; userId: stri
       title: f.title.trim(), class_name: f.class_name, subject_id: f.subject_id ? +f.subject_id : null,
       lesson_id: f.lesson_id || null, body: f.body.trim() || null, file_path: path, file_name: file?.name ?? null, teacher_id: userId })
     setBusy(false)
-    if (error) return setMsg(error.message)
+    if (error) {
+      if (path) await supabase.storage.from('lesson-notes').remove([path])
+      return setMsg(error.message)
+    }
     setF(blank); setFile(null); setFileKey(k => k + 1); setMsg('Notes published. Pupils and parents of that class can now read them.'); load()
   }
   async function open(n: any) {
@@ -55,9 +58,9 @@ export default function LessonNotes({ role, userId }: { role: Role; userId: stri
   }
   async function remove(n: any) {
     if (!confirm('Delete these notes?')) return
-    if (n.file_path) await supabase.storage.from('lesson-notes').remove([n.file_path])
     const { error } = await supabase.from('lesson_notes').delete().eq('id', n.id)
-    if (error) setMsg(error.message)
+    if (error) return setMsg(error.message)
+    if (n.file_path) await supabase.storage.from('lesson-notes').remove([n.file_path])
     load()
   }
   return (<>
@@ -80,4 +83,3 @@ export default function LessonNotes({ role, userId }: { role: Role; userId: stri
           {canTeach && (n.teacher_id === userId || role !== 'teacher') && <button onClick={() => remove(n)}>Delete</button>}</div></div>)}
       {!canTeach && <p>{msg}</p>}</div></>)
 }
-

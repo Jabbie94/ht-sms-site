@@ -88,8 +88,6 @@ const [correcting, setCorrecting] = useState(false)
   const isTeacher = role === 'teacher'
 const isExamOfficer = role === 'exam_officer'
 const isPrincipal = role === 'principal'
-const isVicePrincipal = role === 'vice_principal'
-console.log('Results page role:', role)
 
   // Load grades using the school's configurable grading scales.
  
@@ -309,7 +307,7 @@ async function correctMarks(id: string) {
     `Save failed: ${error.message} | Code: ${error.code} | Details: ${error.details} | Hint: ${error.hint}`
   )
 
-  setSaving(false)
+  setCorrecting(false)
   return
 }
 
