@@ -12,6 +12,7 @@ const MAX_CA = 30, MAX_EXAM = 70   // the same limits the Results screen and the
 export default function Scan({ userId }: { userId: string }) {
   const [level, setLevel] = useState<Level>('JSS')
   const [mine, setMine] = useState<Level | null>(null)   // the section this teacher is tied to, if any
+  const [fromPaper, setFromPaper] = useState(false)   // marking from the exam paper, pupil not present
   const [tch, setTch] = useState<Teaching>({ any: false, JSS: null, SSS: null })   // subjects this teacher is approved for
   const [groups, setGroups] = useState<{ label: string; items: any[] }[]>([])
   const [cfg, setCfg] = useState({ subject_id: '', term: 1, year: new Date().getFullYear() })
@@ -113,13 +114,16 @@ export default function Scan({ userId }: { userId: string }) {
       <select value={cfg.term} onChange={e => setCfg({ ...cfg, term: +e.target.value })}>{[1, 2, 3].map(t => <option key={t} value={t}>Term {t}</option>)}</select>
       <input type="number" style={{ width: 90 }} value={cfg.year} onChange={e => setCfg({ ...cfg, year: +e.target.value })} />
       <div><button className="primary" onClick={on ? stop : start}>{on ? 'Stop camera' : 'Start camera'}</button></div>
+      <label style={{ display: 'block', marginTop: 10 }}><input type="checkbox" checked={fromPaper} onChange={e => setFromPaper(e.target.checked)} /> The pupil is not here. I am scanning the code on the exam paper.</label>
       <video ref={video} playsInline muted style={{ width: '100%', maxWidth: 360, marginTop: 10, display: on ? 'block' : 'none', borderRadius: 8 }} />
       <div style={{ marginTop: 10 }}><input placeholder="Or type registration number" value={manual} onChange={e => setManual(e.target.value)} />
         <button onClick={() => { busy.current = true; lookup(manual); setManual('') }}>Find pupil</button></div>
       <p className={msg.startsWith('Saved') ? 'ok' : 'err'}>{msg}</p></div>
     {pupil && <div className="card"><h2>{pupil.full_name}</h2><p>{pupil.reg_no} | {pupil.class_name}</p>
-      {img ? <img src={img} alt="" style={{ width: 120, borderRadius: 6 }} /> : <p>No photograph on file.</p>}
-      <p>Check that the face matches the pupil in front of you.</p>
+      {fromPaper
+        ? <p style={{ background: '#fff4d6', padding: 8, borderRadius: 6 }}>Marking from the exam paper. Check that the name written on the paper is <b>{pupil.full_name}</b> before you save.</p>
+        : <>{img ? <img src={img} alt="" style={{ width: 120, borderRadius: 6 }} /> : <p>No photograph on file.</p>}
+          <p>Check that the face matches the pupil in front of you.</p></>}
       <input type="number" placeholder={`CA /${MAX_CA}`} value={ca} onChange={e => setCa(e.target.value)} />
       <input type="number" placeholder={`Exam /${MAX_EXAM}`} value={exam} onChange={e => setExam(e.target.value)} />
       <div><button className="primary" onClick={save}>Save and scan next</button> <button onClick={skip}>Cancel</button></div></div>}
