@@ -21,7 +21,7 @@ const extOf = (f: File) => (f.name.split('.').pop() ?? '').toLowerCase().replace
 const sizeOf = (f: File) => (f.size > 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1024))} KB`)
 
 export default function Admission() {
-  const empty = { applicant_name: '', dob: '', gender: '', class_applied: 'JSS 1', stream: '', guardian_name: '', guardian_phone: '', previous_school: '' }
+  const empty = { applicant_name: '', dob: '', gender: '', class_applied: 'JSS 1', stream: '', guardian_name: '', guardian_phone: '', previous_school: '', alert_channel: 'whatsapp', alert_consent: false }
   const [a, setA] = useState(empty); const [msg, setMsg] = useState(''); const [done, setDone] = useState(false)
   const [files, setFiles] = useState<Partial<Record<DocKey, File>>>({}); const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false); const [fileKey, setFileKey] = useState(0)
@@ -42,6 +42,8 @@ export default function Admission() {
     const missing = docs.filter(d => !files[d.key]).map(d => d.label)
     if (missing.length) return setMsg(`Please upload: ${missing.join(', ')}.`)
     if (!consent) return setMsg('Please tick the declaration before submitting.')
+    const digitsOnly = a.guardian_phone.replace(/[^0-9]/g, '')
+    if (a.alert_consent && !/^(232)?0?[0-9]{8}$/.test(digitsOnly)) return setMsg('Enter a valid guardian phone number, for example 076 123456, or untick the message permission.')
     setBusy(true); setMsg('')
     const folder = crypto.randomUUID(); const paths: Record<string, string> = {}
     try {
@@ -73,6 +75,13 @@ export default function Admission() {
     {isSSS && <select value={a.stream} onChange={set('stream')}><option value="">Stream (required for SSS)</option>{STREAMS.map(s => <option key={s}>{s}</option>)}</select>}
     <input placeholder="Guardian name" value={a.guardian_name} onChange={set('guardian_name')} />
     <input placeholder="Guardian phone" value={a.guardian_phone} onChange={set('guardian_phone')} />
+    <div style={{ margin: '6px 0' }}>
+      <label><input type="checkbox" checked={a.alert_consent} onChange={e => setA({ ...a, alert_consent: e.target.checked })} />{' '}
+        Send me messages about my child (absence, lateness, missed lessons and results) on this number.</label>
+      {a.alert_consent && <div><small>Prefer:{' '}
+        <label><input type="radio" checked={a.alert_channel === 'whatsapp'} onChange={() => setA({ ...a, alert_channel: 'whatsapp' })} /> WhatsApp (recommended)</label>{' '}
+        <label><input type="radio" checked={a.alert_channel === 'sms'} onChange={() => setA({ ...a, alert_channel: 'sms' })} /> SMS</label></small></div>}
+    </div>
     <input placeholder="Previous school" value={a.previous_school} onChange={set('previous_school')} />
 
     <div style={{ marginTop: 14, padding: 12, border: '1px solid #c9a227', borderRadius: 8, background: '#fffbea' }}>

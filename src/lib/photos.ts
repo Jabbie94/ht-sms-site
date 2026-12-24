@@ -16,8 +16,17 @@ export async function signedUrl(path: string) {
   const { data } = await supabase.storage.from('student-photos').createSignedUrl(path, 300)
   return data?.signedUrl ?? ''
 }
+// Used by the ID cards. It now says WHY a photo failed instead of quietly returning nothing.
 export async function photoDataUrl(path: string) {
-  const url = await signedUrl(path); if (!url) return null
-  const blob = await (await fetch(url)).blob()
-  return new Promise<string>(r => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.readAsDataURL(blob) })
+  const { data, error } = await supabase.storage.from('student-photos').createSignedUrl(path, 300)
+  if (error || !data?.signedUrl) throw new Error(error?.message ?? 'no link could be made for the photo')
+  const r = await fetch(data.signedUrl)
+  if (!r.ok) throw new Error(`the photo file could not be downloaded (status ${r.status})`)
+  const blob = await r.blob()
+  return new Promise<string>((res, rej) => {
+    const fr = new FileReader()
+    fr.onload = () => res(fr.result as string)
+    fr.onerror = () => rej(new Error('the photo could not be read'))
+    fr.readAsDataURL(blob)
+  })
 }
