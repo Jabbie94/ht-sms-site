@@ -31,6 +31,9 @@ export const REPORT_SUBJECTS: Record<Stream, [string, string][]> = {
 export const AFFECTIVE_ITEMS: [string, string][] = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(n => [n, ''])
 export const PSYCHOMOTOR_ITEMS: [string, string][] = ['1', '2', '3', '4a(i)', '4b', '5', '6'].map(n => [n, ''])
 
+export type TraitRow = { code: string; name: string; t: (number | null)[] }   // t = ratings for terms 1 to 3
+export const RATING_KEY = '5 Excellent   4 Very Good   3 Good   2 Fair   1 Poor'
+
 export interface School { name: string; motto?: string; address?: string; phone?: string }
 export interface Mark { subject: string; term: number; ca: number | null; exam: number | null }
 export interface TermInfo {
@@ -44,6 +47,8 @@ export interface ReportData {
   maxCa: number; maxExam: number
   marks: Mark[]; terms: TermInfo[]
   grade: (n: number) => string
+  traits?: { affective: TraitRow[]; psychomotor: TraitRow[] }
+  principalComment?: string | null
 }
 
 type RGB = [number, number, number]
@@ -201,24 +206,36 @@ export function drawReportCard(pdf: jsPDF, d: ReportData) {
   // Affective and psychomotor (right side)
   const rx = x0 + leftW + 3, rw = PW - M - rx
   const labW = rw - 4 * 14.5, rc = 14.5
-  const ratingTable = (title: string, items: [string, string][], ty: number, ih2: number) => {
-    rect(pdf, rx, ty, rw, 5, NAVY); cellText(pdf, title, rx, ty, rw, 5, { size: 8.5, style: 'bold', color: WHITE })
+  const yearRating = (t: (number | null)[]) => {
+    const got = t.filter((v): v is number => v != null)
+    return t[2] != null && got.length ? String(Math.round(got.reduce((a, b) => a + b, 0) / got.length)) : ''
+  }
+  const asRows = (items: [string, string][]): TraitRow[] => items.map(([code, name]) => ({ code, name, t: [null, null, null] }))
+  const aff = d.traits?.affective ?? asRows(AFFECTIVE_ITEMS)
+  const psy = d.traits?.psychomotor ?? asRows(PSYCHOMOTOR_ITEMS)
+  const ratingTable = (title: string, items: TraitRow[], ty: number, ih2: number) => {
+    rect(pdf, rx, ty, rw, 5, NAVY); cellText(pdf, title, rx, ty, 40, 5, { size: 8.5, style: 'bold', color: WHITE, align: 'left' })
+    setText(pdf, 5.3, 'normal', [225, 228, 235]); pdf.text(RATING_KEY, rx + rw - 1.5, ty + 3.3, { align: 'right' })
     const hy = ty + 5, hh = 4.2
     rect(pdf, rx, hy, labW, hh, LIGHT); cellText(pdf, 'ITEM', rx, hy, labW, hh, { size: 5.8, style: 'bold', color: NAVY })
     ;['TERM 1', 'TERM 2', 'TERM 3', 'YEAR'].forEach((s, i) => {
       const cx = rx + labW + i * rc; rect(pdf, cx, hy, rc, hh, LIGHT); cellText(pdf, s, cx, hy, rc, hh, { size: 5.8, style: 'bold', color: NAVY })
     })
-    items.forEach(([no, name], i) => {
+    items.forEach((it, i) => {
       const iy2 = hy + hh + i * ih2, fill = i % 2 ? ZEBRA : undefined
-      rect(pdf, rx, iy2, labW, ih2, fill); cellText(pdf, name ? `${no}. ${name}` : no, rx, iy2, labW, ih2, { size: 7, style: 'bold', align: 'left' })
-      for (let k = 0; k < 4; k++) rect(pdf, rx + labW + k * rc, iy2, rc, ih2, fill)
+      rect(pdf, rx, iy2, labW, ih2, fill); cellText(pdf, it.name ? `${it.code}. ${it.name}` : it.code, rx, iy2, labW, ih2, { size: 7, style: 'bold', align: 'left' })
+      const vals = [...it.t.map(v => (v == null ? '' : String(v))), yearRating(it.t)]
+      for (let k = 0; k < 4; k++) {
+        rect(pdf, rx + labW + k * rc, iy2, rc, ih2, fill)
+        cellText(pdf, vals[k], rx + labW + k * rc, iy2, rc, ih2, { size: 8, style: 'bold', color: k === 3 ? NAVY : INK })
+      }
     })
     return hy + hh + items.length * ih2
   }
   const avail = tableBottom - top
-  const ihh = (avail - 2 * 9.2 - 2.5) / (AFFECTIVE_ITEMS.length + PSYCHOMOTOR_ITEMS.length)
-  const e1 = ratingTable('AFFECTIVE', AFFECTIVE_ITEMS, top, ihh)
-  ratingTable('PSYCHOMOTOR', PSYCHOMOTOR_ITEMS, e1 + 2.5, ihh)
+  const ihh = (avail - 2 * 9.2 - 2.5) / (aff.length + psy.length)
+  const e1 = ratingTable('AFFECTIVE', aff, top, ihh)
+  ratingTable('PSYCHOMOTOR', psy, e1 + 2.5, ihh)
 
   // Term summary (bottom left)
   const by = tableBottom + 3.2
@@ -267,6 +284,11 @@ export function drawReportCard(pdf: jsPDF, d: ReportData) {
   const cy = by + 3 + 6.4 * 3 + 6
   setText(pdf, 7.5, 'bold', NAVY); pdf.text("PRINCIPAL'S END OF YEAR COMMENT", sx0, cy)
   ;[1, 2, 3].forEach(i => dotted(pdf, sx0, cy + 5.6 * i, sw))
+  if (d.principalComment) {
+    setText(pdf, 7.2, 'italic', INK)
+    const lines: string[] = pdf.splitTextToSize(d.principalComment, sw - 1)
+    lines.slice(0, 3).forEach((ln, i) => pdf.text(ln, sx0 + 0.5, cy + 5.6 * (i + 1) - 0.9))
+  }
   const py = cy + 5.6 * 3 + 6.2
   setText(pdf, 7.5, 'bold', INK); pdf.text('REPEATED / PROMOTED TO:', sx0, py); dotted(pdf, sx0 + 40, py, sw - 40 - 58)
   pdf.text('SIGN:', PW - M - 54, py); dotted(pdf, PW - M - 46, py, 46)
