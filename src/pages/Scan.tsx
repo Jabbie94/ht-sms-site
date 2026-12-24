@@ -3,6 +3,10 @@ import { supabase } from '../supabase'
 import { signedUrl } from '../lib/photos'
 import { subjectsFor, levelOf, Level } from '../lib/subjects'
 
+// Every pupil takes these two, so they are always offered first, at both levels
+const CORE = ['mathematics', 'english language']
+const MAX_CA = 30, MAX_EXAM = 70   // the same limits the Results screen and the database use
+
 export default function Scan({ userId }: { userId: string }) {
   const [level, setLevel] = useState<Level>('JSS')
   const [subjects, setSubjects] = useState<any[]>([])
@@ -15,7 +19,19 @@ export default function Scan({ userId }: { userId: string }) {
 
   function stop() { stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; setOn(false) }
   useEffect(() => stop, [])
-  useEffect(() => { subjectsFor(level).then(setSubjects) }, [level])
+  useEffect(() => {
+    let live = true
+    Promise.all([subjectsFor(level), supabase.from('subjects').select('*')]).then(([forLevel, all]) => {
+      if (!live) return
+      const list: any[] = forLevel ?? []
+      const key = (s: any) => String(s.name ?? '').trim().toLowerCase()
+      // Prefer the copy already listed for this level; otherwise take it from the full subject list
+      const core = CORE.map(n => list.find(s => key(s) === n) ?? (all.data ?? []).find((s: any) => key(s) === n)).filter(Boolean) as any[]
+      const ids = new Set(core.map(s => s.id))
+      setSubjects([...core, ...list.filter(s => !ids.has(s.id) && !CORE.includes(key(s)))])
+    })
+    return () => { live = false }
+  }, [level])
 
   async function lookup(code: string) {
     const { data } = await supabase.from('students').select('id, full_name, reg_no, class_name, photo_path').eq('reg_no', code.trim().toUpperCase()).maybeSingle()
@@ -45,7 +61,7 @@ export default function Scan({ userId }: { userId: string }) {
   async function save() {
     if (!pupil || !cfg.subject_id) return setMsg('Choose the subject first.')
     const c = Number(ca), e = Number(exam)
-    if (ca === '' || exam === '' || isNaN(c) || isNaN(e) || c < 0 || c > 40 || e < 0 || e > 60) return setMsg('CA must be 0 to 40 and the exam 0 to 60.')
+    if (ca === '' || exam === '' || isNaN(c) || isNaN(e) || c < 0 || c > MAX_CA || e < 0 || e > MAX_EXAM) return setMsg(`CA must be 0 to ${MAX_CA} and the exam 0 to ${MAX_EXAM}.`)
     const { error } = await supabase.from('results').upsert({ student_id: pupil.id, subject_id: +cfg.subject_id, term: cfg.term, year: cfg.year, ca: c, exam: e, entered_by: userId, status: 'draft' }, { onConflict: 'student_id,subject_id,term,year' })
     if (error) return setMsg(error.message)
     setLog([`${pupil.reg_no}  ${pupil.full_name}: ${c} + ${e} = ${c + e}`, ...log]); setPupil(null); setImg(''); busy.current = false; setMsg('Saved as draft. Scan the next card.')
@@ -65,8 +81,8 @@ export default function Scan({ userId }: { userId: string }) {
     {pupil && <div className="card"><h2>{pupil.full_name}</h2><p>{pupil.reg_no} | {pupil.class_name}</p>
       {img ? <img src={img} alt="" style={{ width: 120, borderRadius: 6 }} /> : <p>No photograph on file.</p>}
       <p>Check that the face matches the pupil in front of you.</p>
-      <input type="number" placeholder="CA /40" value={ca} onChange={e => setCa(e.target.value)} />
-      <input type="number" placeholder="Exam /60" value={exam} onChange={e => setExam(e.target.value)} />
+      <input type="number" placeholder={`CA /${MAX_CA}`} value={ca} onChange={e => setCa(e.target.value)} />
+      <input type="number" placeholder={`Exam /${MAX_EXAM}`} value={exam} onChange={e => setExam(e.target.value)} />
       <div><button className="primary" onClick={save}>Save and scan next</button> <button onClick={skip}>Cancel</button></div></div>}
     {log.length > 0 && <div className="card"><h3>Entered this session</h3>{log.map((l, i) => <div key={i}>{l}</div>)}</div>}</>)
 }
