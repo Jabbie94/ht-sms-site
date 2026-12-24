@@ -4,6 +4,7 @@ import { supabase } from '../supabase'
 type Msg = { id: string; full_name: string | null; class_name: string | null; to_phone: string; channel: string; kind: string; body: string; created_at: string }
 const KIND: Record<string, string> = { absence: 'Absence or lateness', absence_streak: 'Three days absent', results: 'Results ready', day_summary: 'Day summary' }
 const digits = (p: string) => p.replace(/[^0-9]/g, '')
+const OVERDUE_HOURS = 3   // a message older than this is flagged in red
 
 // Office: send each queued parent message from the school phone, one tap each, then mark it sent.
 export default function MessagesToSend() {
@@ -29,6 +30,7 @@ export default function MessagesToSend() {
     try { await navigator.clipboard.writeText(m.body); setCopied(m.id); setTimeout(() => setCopied(''), 2000) } catch { /* ignore */ }
   }
 
+  const overdue = rows.filter(r => Date.now() - new Date(r.created_at).getTime() > OVERDUE_HOURS * 3600000).length
   return (
     <div className="card">
       <h2>Messages to send</h2>
@@ -36,10 +38,10 @@ export default function MessagesToSend() {
       <button onClick={load} disabled={loading}>{loading ? 'Loading...' : 'Refresh'}</button>
       {err && <p className="err">{err}</p>}
       {!loading && !err && rows.length === 0 && <p>No messages are waiting.</p>}
-      {rows.length > 0 && <p><b>{rows.length}</b> waiting.</p>}
+      {rows.length > 0 && <p><b>{rows.length}</b> waiting{overdue > 0 && <span style={{ color: '#c0392b' }}>, <b>{overdue}</b> overdue. Send the oldest first.</span>}</p>}
       {rows.map(m => (
         <div key={m.id} style={{ borderTop: '1px solid #e3e6ec', padding: '12px 0' }}>
-          <b>{m.full_name ?? 'Pupil'}</b>{m.class_name ? ` (${m.class_name})` : ''} · <small>{KIND[m.kind] ?? m.kind} · {new Date(m.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</small>
+          <b>{m.full_name ?? 'Pupil'}</b>{m.class_name ? ` (${m.class_name})` : ''} · <small>{KIND[m.kind] ?? m.kind} · {new Date(m.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</small>{Date.now() - new Date(m.created_at).getTime() > OVERDUE_HOURS * 3600000 && <b style={{ color: '#c0392b' }}> · OVERDUE</b>}
           <p style={{ margin: '6px 0' }}>{m.body}</p>
           <small>To: {m.to_phone}{m.channel === 'sms' ? ' (parent chose SMS)' : ''}</small><br />
           <a href={`https://wa.me/${digits(m.to_phone)}?text=${encodeURIComponent(m.body)}`} target="_blank" rel="noopener noreferrer"><button className="primary">WhatsApp</button></a>{' '}

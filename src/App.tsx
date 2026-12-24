@@ -18,6 +18,7 @@ import NotifyParents from './pages/NotifyParents'
 import AbsenceWatch from './pages/AbsenceWatch'
 import MessagesToSend from './pages/MessagesToSend'
 import Traits from './pages/Traits'
+import MyAlerts from './pages/MyAlerts'
 import { SCHOOL } from './school'
 
 type Tab =
@@ -36,6 +37,7 @@ type Tab =
   | 'watch'
   | 'outbox'
   | 'traits'
+  | 'myalerts'
 
 const NAV: Record<Role, Tab[]> = {
   principal: ['students', 'results', 'reports', 'traits', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
@@ -44,7 +46,7 @@ const NAV: Record<Role, Tab[]> = {
   exam_officer: ['results', 'reports', 'traits', 'scan', 'notify'],
   teacher: ['results', 'traits', 'scan', 'attendance', 'lessons'],
   bursar: ['students'],
-  parent: ['family', 'attendance', 'lessons'],
+  parent: ['family', 'myalerts', 'attendance', 'lessons'],
   student: ['results', 'attendance', 'lessons']
 }
 
@@ -63,7 +65,8 @@ const LABEL: Record<Tab, string> = {
   notify: 'Notify parents',
   watch: 'Absence watch',
   outbox: 'Messages to send',
-  traits: 'Conduct and skills'
+  traits: 'Conduct and skills',
+  myalerts: 'My alerts'
 }
 
 export default function App() {
@@ -75,6 +78,19 @@ export default function App() {
   const [studentScreen, setStudentScreen] = useState(false)
 const [registrationRole, setRegistrationRole] =
   useState<'parent' | 'teacher'>('parent')
+  // Number of parent messages waiting for the office to send (shown on the Messages tab)
+  const [waiting, setWaiting] = useState(0)
+  useEffect(() => {
+    if (!user || !NAV[role]?.includes('outbox')) { setWaiting(0); return }
+    let stop = false
+    const check = async () => {
+      const { data } = await supabase.rpc('outbox_pending', { p_limit: 300 })
+      if (!stop) setWaiting(Array.isArray(data) ? data.length : 0)
+    }
+    void check()
+    const timer = setInterval(check, 120000)
+    return () => { stop = true; clearInterval(timer) }
+  }, [user, role, tab])
   const [recovery, setRecovery] = useState(false)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -459,6 +475,9 @@ const [registrationRole, setRegistrationRole] =
             onClick={() => setTab(t)}
           >
             {LABEL[t]}
+            {t === 'outbox' && waiting > 0 && (
+              <span style={{ background: '#c0392b', color: '#fff', borderRadius: 10, padding: '1px 7px', marginLeft: 6, fontSize: 12 }}>{waiting}</span>
+            )}
           </button>
         ))}
       </nav>
@@ -478,6 +497,7 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'watch' && <AbsenceWatch />}
         {tab === 'outbox' && <MessagesToSend />}
         {tab === 'traits' && <Traits role={role} />}
+        {tab === 'myalerts' && <MyAlerts />}
         {tab === 'scan' && <Scan userId={user.id} />}
         {tab === 'idcards' && <IdCards />}
         {tab === 'attendance' && (
