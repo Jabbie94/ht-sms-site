@@ -19,6 +19,8 @@ import AbsenceWatch from './pages/AbsenceWatch'
 import MessagesToSend from './pages/MessagesToSend'
 import Traits from './pages/Traits'
 import MyAlerts from './pages/MyAlerts'
+import MyTeaching from './pages/MyTeaching'
+import TeachingApprovals from './pages/TeachingApprovals'
 import { SCHOOL } from './school'
 
 type Tab =
@@ -38,13 +40,15 @@ type Tab =
   | 'outbox'
   | 'traits'
   | 'myalerts'
+  | 'myteaching'
+  | 'approvals'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'results', 'reports', 'traits', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
+  principal: ['students', 'approvals', 'results', 'reports', 'traits', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
   vice_principal: ['students', 'results', 'reports', 'traits', 'scan', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
   admission_officer: ['students', 'idcards', 'codes', 'watch', 'outbox'],
   exam_officer: ['results', 'reports', 'traits', 'scan', 'notify'],
-  teacher: ['results', 'traits', 'scan', 'attendance', 'lessons'],
+  teacher: ['myteaching', 'results', 'traits', 'scan', 'attendance', 'lessons'],
   bursar: ['students'],
   parent: ['family', 'myalerts', 'attendance', 'lessons'],
   student: ['results', 'attendance', 'lessons']
@@ -66,7 +70,9 @@ const LABEL: Record<Tab, string> = {
   watch: 'Absence watch',
   outbox: 'Messages to send',
   traits: 'Conduct and skills',
-  myalerts: 'My alerts'
+  myalerts: 'My alerts',
+  myteaching: 'My teaching',
+  approvals: 'Teaching approvals'
 }
 
 export default function App() {
@@ -498,6 +504,8 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'outbox' && <MessagesToSend />}
         {tab === 'traits' && <Traits role={role} />}
         {tab === 'myalerts' && <MyAlerts />}
+        {tab === 'myteaching' && <MyTeaching userId={user.id} />}
+        {tab === 'approvals' && <TeachingApprovals />}
         {tab === 'scan' && <Scan userId={user.id} />}
         {tab === 'idcards' && <IdCards />}
         {tab === 'attendance' && (

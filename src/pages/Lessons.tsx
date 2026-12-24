@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase, Role } from '../supabase'
 import LessonNotes from './LessonNotes'
 import LessonRegister from './LessonRegister'
+import { levelOf } from '../lib/subjects'
+import { myTeaching, onlyMine, Teaching } from '../lib/teaching'
 
 const CAN_TEACH: Role[] = ['teacher', 'vice_principal', 'principal']
 const fmt = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
@@ -35,7 +37,9 @@ export default function Lessons({ role, userId }: { role: Role; userId: string }
     if (canTeach) supabase.from('students').select('class_name').then(({ data }: any) =>
       setClasses(Array.from(new Set((data ?? []).map((r: any) => r.class_name).filter(Boolean))).sort() as string[]))
   }, [])
-  useEffect(() => { if (canTeach) subjectsOf(f.class_name).then(setSubjects) }, [f.class_name])
+  const [tch, setTch] = useState<Teaching>({ any: false, JSS: null, SSS: null })
+  useEffect(() => { myTeaching(role, userId).then(setTch) }, [role, userId])
+  useEffect(() => { if (canTeach) subjectsOf(f.class_name).then(l => setSubjects(onlyMine(l, levelOf(f.class_name) as any, tch))) }, [f.class_name, tch])
 
   function stateOf(l: any) {
     if (l.status === 'finished') return 'Finished'

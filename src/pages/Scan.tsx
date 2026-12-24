@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { signedUrl } from '../lib/photos'
 import { subjectsFor, levelOf, Level } from '../lib/subjects'
+import { myTeaching, onlyMine, Teaching } from '../lib/teaching'
 
 // Every pupil takes these two, so they are always offered first, at both levels
 const CORE = ['mathematics', 'english language']
@@ -10,6 +11,8 @@ const MAX_CA = 30, MAX_EXAM = 70   // the same limits the Results screen and the
 
 export default function Scan({ userId }: { userId: string }) {
   const [level, setLevel] = useState<Level>('JSS')
+  const [mine, setMine] = useState<Level | null>(null)   // the section this teacher is tied to, if any
+  const [tch, setTch] = useState<Teaching>({ any: false, JSS: null, SSS: null })   // subjects this teacher is approved for
   const [groups, setGroups] = useState<{ label: string; items: any[] }[]>([])
   const [cfg, setCfg] = useState({ subject_id: '', term: 1, year: new Date().getFullYear() })
   const [pupil, setPupil] = useState<any>(null); const [img, setImg] = useState('')
@@ -21,6 +24,15 @@ export default function Scan({ userId }: { userId: string }) {
 
   function stop() { stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; setOn(false) }
   useEffect(() => stop, [])
+  useEffect(() => {
+    supabase.from('profiles').select('level').eq('id', userId).maybeSingle().then(({ data }) => {
+      const l = data?.level === 'JSS' || data?.level === 'SSS' ? (data.level as Level) : null
+      setMine(l); if (l) setLevel(l)
+    })
+  }, [userId])
+  useEffect(() => {
+    myTeaching('teacher', userId).then(t => { setTch(t); if (t.any && !t.JSS && t.SSS) setLevel('SSS') })
+  }, [userId])
   useEffect(() => {
     let live = true
     const key = (x: any) => String(x.name ?? '').trim().toLowerCase()
@@ -94,8 +106,8 @@ export default function Scan({ userId }: { userId: string }) {
   function skip() { setPupil(null); setImg(''); busy.current = false }
   return (<>
     <div className="card"><h2>Scan to enter marks</h2>
-      <select value={level} onChange={e => { setLevel(e.target.value as Level); setCfg(c => ({ ...c, subject_id: '' })); skip() }}><option value="JSS">JSS subjects</option><option value="SSS">SSS subjects</option></select>
-      <select value={cfg.subject_id} onChange={e => setCfg({ ...cfg, subject_id: e.target.value })}><option value="">Subject</option>{groups.map(g => g.label
+      <select value={level} onChange={e => { setLevel(e.target.value as Level); setCfg(c => ({ ...c, subject_id: '' })); skip() }}>{(!mine || mine === 'JSS') && (!tch.any || tch.JSS) && <option value="JSS">JSS subjects</option>}{(!mine || mine === 'SSS') && (!tch.any || tch.SSS) && <option value="SSS">SSS subjects</option>}</select>
+      <select value={cfg.subject_id} onChange={e => setCfg({ ...cfg, subject_id: e.target.value })}><option value="">Subject</option>{groups.map(g => ({ ...g, items: onlyMine(g.items, level, tch) })).filter(g => g.items.length).map(g => g.label
           ? <optgroup key={g.label} label={g.label}>{g.items.map(x => <option key={g.label + x.id} value={x.id}>{x.name}</option>)}</optgroup>
           : g.items.map(x => <option key={x.id} value={x.id}>{x.name}</option>))}</select>
       <select value={cfg.term} onChange={e => setCfg({ ...cfg, term: +e.target.value })}>{[1, 2, 3].map(t => <option key={t} value={t}>Term {t}</option>)}</select>

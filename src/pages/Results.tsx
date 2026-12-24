@@ -2,7 +2,8 @@ import CorrectionHistory from './CorrectionHistory'
 import { useEffect, useState } from 'react'
 import ReportSigning from './ReportSigning'
 import { supabase, Role } from '../supabase'
-import { subjectsFor } from '../lib/subjects'
+import { subjectsFor, levelOf } from '../lib/subjects'
+import { myTeaching, onlyMine, Teaching } from '../lib/teaching'
 
 type Student = {
   id: string
@@ -58,6 +59,8 @@ export default function Results({
   role: Role
   userId: string
 }) {
+  const [tch, setTch] = useState<Teaching>({ any: false, JSS: null, SSS: null })
+  useEffect(() => { myTeaching(role, userId).then(setTch) }, [role, userId])
   const [students, setStudents] = useState<Student[]>([])
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [rows, setRows] = useState<any[]>([])
@@ -173,7 +176,7 @@ async function loadGrades(resultRows: any[]) {
       student.stream
     )
 
-    setSubjects(subjectList ?? [])
+    setSubjects(onlyMine((subjectList ?? []) as any[], levelOf(student.class_name) as any, tch) as any)
   }
 
   // Save marks as a draft.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase, Role } from '../supabase'
-import { subjectsFor } from '../lib/subjects'
+import { subjectsFor, levelOf } from '../lib/subjects'
+import { myTeaching, onlyMine, Teaching } from '../lib/teaching'
 
 const CAN_TEACH: Role[] = ['teacher', 'vice_principal', 'principal']
 const MAX = 10 * 1024 * 1024
@@ -23,7 +24,9 @@ export default function LessonNotes({ role, userId }: { role: Role; userId: stri
     if (canTeach) supabase.from('students').select('class_name').then(({ data }) =>
       setClasses(Array.from(new Set((data ?? []).map(r => r.class_name).filter(Boolean))).sort() as string[]))
   }, [])
-  useEffect(() => { if (canTeach) subjectsFor(f.class_name).then(setSubjects) }, [f.class_name])
+  const [tch, setTch] = useState<Teaching>({ any: false, JSS: null, SSS: null })
+  useEffect(() => { myTeaching(role, userId).then(setTch) }, [role, userId])
+  useEffect(() => { if (canTeach) subjectsFor(f.class_name).then(l => setSubjects(onlyMine((l ?? []) as any[], levelOf(f.class_name) as any, tch))) }, [f.class_name, tch])
   useEffect(() => {
     if (!canTeach || !f.class_name) { setLessons([]); return }
     supabase.from('online_lessons').select('id, title, starts_at').eq('class_name', f.class_name)
