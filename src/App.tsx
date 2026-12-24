@@ -11,6 +11,7 @@ import Parent from './pages/Parent'
 import IdCards from './pages/IdCards'
 import ExamLabels from './pages/ExamLabels'
 import ContinuingPupils from './pages/ContinuingPupils'
+import LeavingDocs from './pages/LeavingDocs'
 import Scan from './pages/Scan'
 import ReportCards from './pages/ReportCards'
 import StudentAuth from './pages/StudentAuth'
@@ -46,12 +47,13 @@ type Tab =
   | 'approvals'
   | 'examlabels'
   | 'continuing'
+  | 'leaving'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'continuing', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
-  vice_principal: ['students', 'continuing', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
+  principal: ['students', 'continuing', 'leaving', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
+  vice_principal: ['students', 'continuing', 'leaving', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
   admission_officer: ['students', 'continuing', 'idcards', 'codes', 'watch', 'outbox'],
-  exam_officer: ['results', 'reports', 'traits', 'scan', 'examlabels', 'notify'],
+  exam_officer: ['results', 'leaving', 'reports', 'traits', 'scan', 'examlabels', 'notify'],
   teacher: ['myteaching', 'results', 'traits', 'scan', 'attendance', 'lessons'],
   bursar: ['students'],
   parent: ['family', 'myalerts', 'attendance', 'lessons'],
@@ -78,7 +80,8 @@ const LABEL: Record<Tab, string> = {
   myteaching: 'My teaching',
   approvals: 'Teaching approvals',
   examlabels: 'Exam labels',
-  continuing: 'Continuing pupils'
+  continuing: 'Continuing pupils',
+  leaving: 'Leaving documents'
 }
 
 export default function App() {
@@ -516,6 +519,7 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'idcards' && <IdCards />}
         {tab === 'examlabels' && <ExamLabels />}
         {tab === 'continuing' && <ContinuingPupils />}
+        {tab === 'leaving' && <LeavingDocs />}
         {tab === 'attendance' && (
           <Attendance role={role} userId={user.id} />
         )}
