@@ -3,7 +3,7 @@ import { supabase } from '../supabase'
 import { loadGradingScales, makeGrader, levelOfClass, Scales } from './grading'
 import { SCHOOL } from '../school'
 import { drawReportCard, ReportData, Stream, TermInfo, TraitRow } from './reportCard'
-import { principalComment } from './principalComment'
+import { principalComment, promotionText } from './principalComment'
 
 // SSS marks are out of 30 (continuous assessment) and 70 (exam), as on the school's SSS report card
 export const SSS_MARKS = { ca: 30, exam: 70 }
@@ -67,14 +67,16 @@ export async function loadReportData(studentId: string, year: number, badge: str
   const grader = makeGrader(scales, year, levelOfClass(st.class_name))
   const pcts = info.map(t => t.percentage ?? null)
   const got = pcts.filter((v): v is number => v != null)
-  let comment: string | null = null
+  let comment: string | null = null; let promotion: string | null = null
   if (pcts[2] != null && got.length) {
     const bySubject = new Map<string, number[]>()
     marks.forEach((m: any) => { const tot = (m.ca ?? 0) + (m.exam ?? 0); bySubject.set(m.subject, [...(bySubject.get(m.subject) ?? []), tot]) })
     const weak = [...bySubject.entries()].map(([name, v]) => ({ name, avg: v.reduce((a, b) => a + b, 0) / v.length }))
       .filter(x => { const p = grader(Math.round(x.avg)).isPass; return p == null ? x.avg < 50 : p === false })
       .sort((a, b) => a.avg - b.avg)
-    comment = principalComment({ yearAverage: got.reduce((a, b) => a + b, 0) / got.length, weakSubjects: weak, termPercentages: pcts })
+    const yearAvg = got.reduce((a, b) => a + b, 0) / got.length
+    comment = principalComment({ yearAverage: yearAvg, weakSubjects: weak, termPercentages: pcts })
+    promotion = promotionText(st.class_name, yearAvg)
   }
   const age = st.dob ? Math.floor((Date.now() - new Date(st.dob).getTime()) / 31557600000) : null
   const sss = isSSS(st.class_name)
@@ -82,7 +84,7 @@ export async function loadReportData(studentId: string, year: number, badge: str
     school: SCHOOL, badge, name: st.full_name, regNo: st.reg_no, className: st.class_name ?? '',
     stream: (st.stream as Stream | null) ?? null, age, year, noInClass: stand[0]?.enrolled ?? null,
     maxCa: sss ? SSS_MARKS.ca : 40, maxExam: sss ? SSS_MARKS.exam : 60,
-    marks, terms: info, traits, principalComment: comment, grade: (n: number) => makeGrader(scales, year, levelOfClass(st.class_name))(n).g,
+    marks, terms: info, traits, principalComment: comment, promotion, grade: (n: number) => makeGrader(scales, year, levelOfClass(st.class_name))(n).g,
   }
 }
 

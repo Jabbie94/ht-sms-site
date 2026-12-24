@@ -34,3 +34,14 @@ export function principalComment(c: CommentInput): string {
   if (weak.length) parts.push(`Improve in ${list(weak)}.`)
   return parts.join(' ')
 }
+
+export const PASS_MARK = 50   // year average needed to be promoted
+
+// Promoted at or above the pass mark, otherwise repeated. Printed on the "Repeated / Promoted to" line for the principal to confirm.
+export function promotionText(className: string | null | undefined, yearAverage: number): string {
+  const m = (className ?? '').trim().match(/^([A-Za-z]+)\s*(\d+)/)
+  if (yearAverage < PASS_MARK) return m ? `REPEATED ${m[1].toUpperCase()} ${m[2]}` : 'REPEATED'
+  if (!m) return 'PROMOTED'
+  if (m[1].toUpperCase() === 'SSS' && Number(m[2]) >= 3) return 'COMPLETED SSS 3'
+  return `PROMOTED TO ${m[1].toUpperCase()} ${Number(m[2]) + 1}`
+}

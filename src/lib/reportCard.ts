@@ -49,6 +49,7 @@ export interface ReportData {
   grade: (n: number) => string
   traits?: { affective: TraitRow[]; psychomotor: TraitRow[] }
   principalComment?: string | null
+  promotion?: string | null
 }
 
 type RGB = [number, number, number]
@@ -291,6 +292,7 @@ export function drawReportCard(pdf: jsPDF, d: ReportData) {
   }
   const py = cy + 5.6 * 3 + 6.2
   setText(pdf, 7.5, 'bold', INK); pdf.text('REPEATED / PROMOTED TO:', sx0, py); dotted(pdf, sx0 + 40, py, sw - 40 - 58)
+  if (d.promotion) { setText(pdf, 8, 'bold', NAVY); pdf.text(d.promotion, sx0 + 41, py - 0.6) }
   pdf.text('SIGN:', PW - M - 54, py); dotted(pdf, PW - M - 46, py, 46)
 
   // Footer
