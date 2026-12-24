@@ -5,42 +5,65 @@ import { subjectsFor, levelOf, Level } from '../lib/subjects'
 
 // Every pupil takes these two, so they are always offered first, at both levels
 const CORE = ['mathematics', 'english language']
+const STREAMS = ['Science', 'Commercial', 'Arts']
 const MAX_CA = 30, MAX_EXAM = 70   // the same limits the Results screen and the database use
 
 export default function Scan({ userId }: { userId: string }) {
   const [level, setLevel] = useState<Level>('JSS')
-  const [subjects, setSubjects] = useState<any[]>([])
+  const [groups, setGroups] = useState<{ label: string; items: any[] }[]>([])
   const [cfg, setCfg] = useState({ subject_id: '', term: 1, year: new Date().getFullYear() })
   const [pupil, setPupil] = useState<any>(null); const [img, setImg] = useState('')
   const [ca, setCa] = useState(''); const [exam, setExam] = useState(''); const [manual, setManual] = useState('')
   const [msg, setMsg] = useState(''); const [log, setLog] = useState<string[]>([]); const [on, setOn] = useState(false)
   const video = useRef<HTMLVideoElement>(null); const stream = useRef<MediaStream | null>(null); const busy = useRef(false)
   const levelRef = useRef<Level>(level); levelRef.current = level
+  const cfgRef = useRef(cfg); cfgRef.current = cfg
 
   function stop() { stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; setOn(false) }
   useEffect(() => stop, [])
   useEffect(() => {
     let live = true
-    Promise.all([subjectsFor(level), supabase.from('subjects').select('*')]).then(([forLevel, all]) => {
-      if (!live) return
-      const list: any[] = forLevel ?? []
-      const key = (s: any) => String(s.name ?? '').trim().toLowerCase()
-      // Prefer the copy already listed for this level; otherwise take it from the full subject list
-      const core = CORE.map(n => list.find(s => key(s) === n) ?? (all.data ?? []).find((s: any) => key(s) === n)).filter(Boolean) as any[]
-      const ids = new Set(core.map(s => s.id))
-      setSubjects([...core, ...list.filter(s => !ids.has(s.id) && !CORE.includes(key(s)))])
-    })
+    const key = (x: any) => String(x.name ?? '').trim().toLowerCase()
+    const coreFirst = (list: any[]) => [...CORE.map(n => list.find(x => key(x) === n)).filter(Boolean) as any[], ...list.filter(x => !CORE.includes(key(x)))]
+    async function build() {
+      if (level === 'JSS') {
+        const [forLevel, all] = await Promise.all([subjectsFor('JSS'), supabase.from('subjects').select('*')])
+        const list: any[] = forLevel ?? []
+        const core = CORE.map(n => list.find(x => key(x) === n) ?? (all.data ?? []).find((x: any) => key(x) === n)).filter(Boolean) as any[]
+        const ids = new Set(core.map(x => x.id))
+        return [{ label: '', items: [...core, ...list.filter(x => !ids.has(x.id) && !CORE.includes(key(x)))] }]
+      }
+      // SSS: the subjects depend on the stream, so list every stream's subjects, grouped
+      const lists: any[][] = await Promise.all(STREAMS.map(st => subjectsFor('SSS 1', st).then(r => (r ?? []) as any[])))
+      const everyStream = lists[0].filter(x => lists.every(l => l.some(y => y.id === x.id)))   // taken in every stream
+      const coreIds = new Set(everyStream.map(x => x.id))
+      const out = [{ label: 'Core subjects', items: coreFirst(everyStream) }]
+      STREAMS.forEach((st, i) => { const items = lists[i].filter(x => !coreIds.has(x.id)); if (items.length) out.push({ label: st, items }) })
+      return out
+    }
+    build().then(g => { if (live) setGroups(g) })
     return () => { live = false }
   }, [level])
 
+  // An SSS pupil can only be given marks in the subjects of their own stream
+  async function notOffered(p: any): Promise<string | null> {
+    if (levelOf(p.class_name) !== 'SSS' || !cfgRef.current.subject_id) return null
+    if (!p.stream) return `${p.full_name} has no stream yet. Set the stream under Students first.`
+    const list = (await subjectsFor(p.class_name, p.stream)) ?? []
+    return list.some((x: any) => String(x.id) === String(cfgRef.current.subject_id)) ? null
+      : `${p.full_name} is in ${p.stream} and does not take this subject. Choose another subject.`
+  }
+
   async function lookup(code: string) {
-    const { data } = await supabase.from('students').select('id, full_name, reg_no, class_name, photo_path').eq('reg_no', code.trim().toUpperCase()).maybeSingle()
+    const { data } = await supabase.from('students').select('id, full_name, reg_no, class_name, stream, photo_path').eq('reg_no', code.trim().toUpperCase()).maybeSingle()
     if (!data) { setMsg(`No pupil found for ${code}`); busy.current = false; return }
     const pl = levelOf(data.class_name)
     if (pl && pl !== levelRef.current) {
       setMsg(`${data.full_name} is in ${data.class_name}. Change the level to ${pl} to enter this pupil's marks.`)
       setTimeout(() => { busy.current = false }, 2500); return
     }
+    const bad = await notOffered(data)
+    if (bad) { setMsg(bad); setTimeout(() => { busy.current = false }, 2500); return }
     setPupil(data); setCa(''); setExam(''); setMsg(''); setImg(data.photo_path ? await signedUrl(data.photo_path) : '')
   }
   async function start() {
@@ -60,6 +83,8 @@ export default function Scan({ userId }: { userId: string }) {
   }
   async function save() {
     if (!pupil || !cfg.subject_id) return setMsg('Choose the subject first.')
+    const bad = await notOffered(pupil)
+    if (bad) return setMsg(bad)
     const c = Number(ca), e = Number(exam)
     if (ca === '' || exam === '' || isNaN(c) || isNaN(e) || c < 0 || c > MAX_CA || e < 0 || e > MAX_EXAM) return setMsg(`CA must be 0 to ${MAX_CA} and the exam 0 to ${MAX_EXAM}.`)
     const { error } = await supabase.from('results').upsert({ student_id: pupil.id, subject_id: +cfg.subject_id, term: cfg.term, year: cfg.year, ca: c, exam: e, entered_by: userId, status: 'draft' }, { onConflict: 'student_id,subject_id,term,year' })
@@ -70,7 +95,9 @@ export default function Scan({ userId }: { userId: string }) {
   return (<>
     <div className="card"><h2>Scan to enter marks</h2>
       <select value={level} onChange={e => { setLevel(e.target.value as Level); setCfg(c => ({ ...c, subject_id: '' })); skip() }}><option value="JSS">JSS subjects</option><option value="SSS">SSS subjects</option></select>
-      <select value={cfg.subject_id} onChange={e => setCfg({ ...cfg, subject_id: e.target.value })}><option value="">Subject</option>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+      <select value={cfg.subject_id} onChange={e => setCfg({ ...cfg, subject_id: e.target.value })}><option value="">Subject</option>{groups.map(g => g.label
+          ? <optgroup key={g.label} label={g.label}>{g.items.map(x => <option key={g.label + x.id} value={x.id}>{x.name}</option>)}</optgroup>
+          : g.items.map(x => <option key={x.id} value={x.id}>{x.name}</option>))}</select>
       <select value={cfg.term} onChange={e => setCfg({ ...cfg, term: +e.target.value })}>{[1, 2, 3].map(t => <option key={t} value={t}>Term {t}</option>)}</select>
       <input type="number" style={{ width: 90 }} value={cfg.year} onChange={e => setCfg({ ...cfg, year: +e.target.value })} />
       <div><button className="primary" onClick={on ? stop : start}>{on ? 'Stop camera' : 'Start camera'}</button></div>
