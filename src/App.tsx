@@ -10,6 +10,7 @@ import Results from './pages/Results'
 import Parent from './pages/Parent'
 import IdCards from './pages/IdCards'
 import ExamLabels from './pages/ExamLabels'
+import ContinuingPupils from './pages/ContinuingPupils'
 import Scan from './pages/Scan'
 import ReportCards from './pages/ReportCards'
 import StudentAuth from './pages/StudentAuth'
@@ -44,11 +45,12 @@ type Tab =
   | 'myteaching'
   | 'approvals'
   | 'examlabels'
+  | 'continuing'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
-  vice_principal: ['students', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
-  admission_officer: ['students', 'idcards', 'codes', 'watch', 'outbox'],
+  principal: ['students', 'continuing', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
+  vice_principal: ['students', 'continuing', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
+  admission_officer: ['students', 'continuing', 'idcards', 'codes', 'watch', 'outbox'],
   exam_officer: ['results', 'reports', 'traits', 'scan', 'examlabels', 'notify'],
   teacher: ['myteaching', 'results', 'traits', 'scan', 'attendance', 'lessons'],
   bursar: ['students'],
@@ -75,7 +77,8 @@ const LABEL: Record<Tab, string> = {
   myalerts: 'My alerts',
   myteaching: 'My teaching',
   approvals: 'Teaching approvals',
-  examlabels: 'Exam labels'
+  examlabels: 'Exam labels',
+  continuing: 'Continuing pupils'
 }
 
 export default function App() {
@@ -512,6 +515,7 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'scan' && <Scan userId={user.id} />}
         {tab === 'idcards' && <IdCards />}
         {tab === 'examlabels' && <ExamLabels />}
+        {tab === 'continuing' && <ContinuingPupils />}
         {tab === 'attendance' && (
           <Attendance role={role} userId={user.id} />
         )}
