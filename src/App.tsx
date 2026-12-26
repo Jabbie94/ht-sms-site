@@ -27,6 +27,7 @@ import MyTeaching from './pages/MyTeaching'
 import TeachingApprovals from './pages/TeachingApprovals'
 import MyChildren from './pages/MyChildren'
 import ParentLinks from './pages/ParentLinks'
+import FormTeachers from './pages/FormTeachers'
 import StaffAccounts from './pages/StaffAccounts'
 import { SCHOOL } from './school'
 
@@ -54,11 +55,12 @@ type Tab =
   | 'leaving'
   | 'import'
   | 'parentlinks'
+  | 'formteachers'
   | 'staff'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'import', 'continuing', 'leaving', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
-  vice_principal: ['students', 'import', 'continuing', 'leaving', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
+  principal: ['students', 'import', 'continuing', 'leaving', 'approvals', 'formteachers', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
+  vice_principal: ['students', 'import', 'continuing', 'leaving', 'formteachers', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
   admission_officer: ['students', 'import', 'continuing', 'idcards', 'codes', 'parentlinks', 'watch', 'outbox'],
   exam_officer: ['results', 'leaving', 'reports', 'traits', 'scan', 'examlabels', 'notify'],
   teacher: ['myteaching', 'results', 'traits', 'scan', 'attendance', 'lessons'],
@@ -91,6 +93,7 @@ const LABEL: Record<Tab, string> = {
   leaving: 'Leaving documents',
   import: 'Add existing pupils',
   parentlinks: 'Link parents',
+  formteachers: 'Form teachers',
   staff: 'Staff accounts'
 }
 
@@ -553,6 +556,7 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'myalerts' && <MyAlerts />}
         {tab === 'myteaching' && <MyTeaching userId={user.id} />}
         {tab === 'approvals' && <TeachingApprovals />}
+        {tab === 'formteachers' && <FormTeachers canAssign={role === 'principal'} />}
         {tab === 'scan' && <Scan userId={user.id} />}
         {tab === 'idcards' && <IdCards />}
         {tab === 'examlabels' && <ExamLabels />}

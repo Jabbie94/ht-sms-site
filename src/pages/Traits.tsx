@@ -16,8 +16,10 @@ export default function Traits({ role }: { role: string }) {
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false)
   const [names, setNames] = useState<Record<string, string>>({}); const [showNames, setShowNames] = useState(false)
   const canName = role === 'principal' || role === 'exam_officer'
+  const [rule, setRule] = useState<{ on: boolean; classes: string[] }>({ on: false, classes: [] })
 
   useEffect(() => {
+    if (role === 'teacher') supabase.rpc('my_form_rule').then(({ data }: any) => { if (data) setRule(data) })
     supabase.from('trait_items').select('kind, code, name, sort').order('sort').then(({ data, error }: any) => {
       if (error) return setMsg('The ratings tables are not installed yet. Run trait_ratings.sql first.')
       setItems(data ?? []); const n: Record<string, string> = {}; (data ?? []).forEach((i: Item) => (n[key(i)] = i.name)); setNames(n)
@@ -26,7 +28,10 @@ export default function Traits({ role }: { role: string }) {
       .then(({ data }: any) => setStudents(data ?? []))
   }, [])
 
-  const classes = useMemo(() => Array.from(new Set(students.map(s => s.class_name).filter(Boolean))) as string[], [students])
+  const classes = useMemo(() => {
+    const all = Array.from(new Set(students.map(s => s.class_name).filter(Boolean))) as string[]
+    return role === 'teacher' && rule.on ? all.filter(c => rule.classes.includes(c)) : all
+  }, [students, rule, role])
   const shown = students.filter(s => s.class_name === cls)
 
   async function loadCounts() {
@@ -74,6 +79,7 @@ export default function Traits({ role }: { role: string }) {
         {group(k).map(i => <div key={key(i)}>{i.code}.{' '}
           <input style={{ width: 280 }} value={names[key(i)] ?? ''} placeholder="Name of this item" onChange={e => setNames({ ...names, [key(i)]: e.target.value })} /></div>)}</div>)}
       <p><button className="primary" disabled={busy} onClick={saveNames}>Save item names</button></p></div>}
+    {role === 'teacher' && rule.on && classes.length === 0 && <p>You are not the form teacher of any class. Only the form teacher rates conduct and skills. Please ask your Principal.</p>}
     <select value={cls} onChange={e => setCls(e.target.value)}><option value="">Choose class</option>{classes.map(c => <option key={c}>{c}</option>)}</select>{' '}
     <select value={term} onChange={e => setTerm(+e.target.value)}>{[1, 2, 3].map(t => <option key={t} value={t}>Term {t}</option>)}</select>{' '}
     <input type="number" style={{ width: 90 }} value={year} onChange={e => setYear(+e.target.value)} />
