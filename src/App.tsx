@@ -25,6 +25,8 @@ import Traits from './pages/Traits'
 import MyAlerts from './pages/MyAlerts'
 import MyTeaching from './pages/MyTeaching'
 import TeachingApprovals from './pages/TeachingApprovals'
+import MyChildren from './pages/MyChildren'
+import ParentLinks from './pages/ParentLinks'
 import { SCHOOL } from './school'
 
 type Tab =
@@ -50,11 +52,12 @@ type Tab =
   | 'continuing'
   | 'leaving'
   | 'import'
+  | 'parentlinks'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'import', 'continuing', 'leaving', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
-  vice_principal: ['students', 'import', 'continuing', 'leaving', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'security', 'notify', 'watch', 'outbox'],
-  admission_officer: ['students', 'import', 'continuing', 'idcards', 'codes', 'watch', 'outbox'],
+  principal: ['students', 'import', 'continuing', 'leaving', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'security', 'notify', 'watch', 'outbox'],
+  vice_principal: ['students', 'import', 'continuing', 'leaving', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'security', 'notify', 'watch', 'outbox'],
+  admission_officer: ['students', 'import', 'continuing', 'idcards', 'codes', 'parentlinks', 'watch', 'outbox'],
   exam_officer: ['results', 'leaving', 'reports', 'traits', 'scan', 'examlabels', 'notify'],
   teacher: ['myteaching', 'results', 'traits', 'scan', 'attendance', 'lessons'],
   bursar: ['students'],
@@ -84,7 +87,8 @@ const LABEL: Record<Tab, string> = {
   examlabels: 'Exam labels',
   continuing: 'Continuing pupils',
   leaving: 'Leaving documents',
-  import: 'Add existing pupils'
+  import: 'Add existing pupils',
+  parentlinks: 'Link parents'
 }
 
 export default function App() {
@@ -507,9 +511,10 @@ const [registrationRole, setRegistrationRole] =
     ? <StudentResults userId={user.id} />
     : <Results role={role} userId={user.id} />
 )}
-        {tab === 'family' && <Parent />}
+        {tab === 'family' && (<><MyChildren /><Parent /></>)}
         {tab === 'reports' && <ReportCards />}
         {tab === 'codes' && <StudentCodes />}
+        {tab === 'parentlinks' && <ParentLinks />}
         {tab === 'security' && <SecurityLog />}
         {tab === 'notify' && <NotifyParents />}
         {tab === 'watch' && <AbsenceWatch />}
