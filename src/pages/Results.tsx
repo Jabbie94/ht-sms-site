@@ -64,6 +64,7 @@ export default function Results({
   const [students, setStudents] = useState<Student[]>([])
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [rows, setRows] = useState<any[]>([])
+  const [authors, setAuthors] = useState<Record<string, { name: string; approved: boolean }>>({})
   const [gradeResults, setGradeResults] = useState<
     Record<string, GradeResult>
   >({})
@@ -148,6 +149,14 @@ async function loadGrades(resultRows: any[]) {
     setRows(resultList)
 
     await loadGrades(resultList)
+
+    // Exam Officer and Principals see who entered each mark, and whether that person is approved for the subject.
+    if ((role === 'exam_officer' || role === 'principal' || role === 'vice_principal') && resultList.length > 0) {
+      const { data: a } = await supabase.rpc('result_authors', { p_ids: resultList.map((r: any) => r.id) })
+      const map: Record<string, { name: string; approved: boolean }> = {}
+      for (const x of (a ?? []) as any[]) map[x.result_id] = { name: x.teacher_name, approved: !!x.approved }
+      setAuthors(map)
+    }
 
     setLoading(false)
   }
@@ -484,6 +493,7 @@ async function correctMarks(id: string) {
                 <th>Total</th>
                 <th>Grade</th>
                 <th>Status</th>
+                {(isExamOfficer || isPrincipal || role === 'vice_principal') && <th>Entered by</th>}
                 <th>Action</th>
               </tr>
             </thead>
@@ -505,6 +515,15 @@ async function correctMarks(id: string) {
                         : 'Grade unavailable'}
                     </td>
                     <td>{result.status}</td>
+                    {(isExamOfficer || isPrincipal || role === 'vice_principal') && (
+                      <td>
+                        {authors[result.id]
+                          ? authors[result.id].approved
+                            ? authors[result.id].name
+                            : `${authors[result.id].name} (NOT approved for this subject)`
+                          : '-'}
+                      </td>
+                    )}
                     <td>
                       {isTeacher && result.status === 'draft' &&
   result.entered_by === userId && (
