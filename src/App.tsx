@@ -27,6 +27,7 @@ import MyTeaching from './pages/MyTeaching'
 import TeachingApprovals from './pages/TeachingApprovals'
 import MyChildren from './pages/MyChildren'
 import ParentLinks from './pages/ParentLinks'
+import StaffAccounts from './pages/StaffAccounts'
 import { SCHOOL } from './school'
 
 type Tab =
@@ -53,10 +54,11 @@ type Tab =
   | 'leaving'
   | 'import'
   | 'parentlinks'
+  | 'staff'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'import', 'continuing', 'leaving', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'security', 'notify', 'watch', 'outbox'],
-  vice_principal: ['students', 'import', 'continuing', 'leaving', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'security', 'notify', 'watch', 'outbox'],
+  principal: ['students', 'import', 'continuing', 'leaving', 'approvals', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
+  vice_principal: ['students', 'import', 'continuing', 'leaving', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
   admission_officer: ['students', 'import', 'continuing', 'idcards', 'codes', 'parentlinks', 'watch', 'outbox'],
   exam_officer: ['results', 'leaving', 'reports', 'traits', 'scan', 'examlabels', 'notify'],
   teacher: ['myteaching', 'results', 'traits', 'scan', 'attendance', 'lessons'],
@@ -88,7 +90,8 @@ const LABEL: Record<Tab, string> = {
   continuing: 'Continuing pupils',
   leaving: 'Leaving documents',
   import: 'Add existing pupils',
-  parentlinks: 'Link parents'
+  parentlinks: 'Link parents',
+  staff: 'Staff accounts'
 }
 
 export default function App() {
@@ -102,6 +105,8 @@ const [registrationRole, setRegistrationRole] =
   useState<'parent' | 'teacher'>('parent')
   // Number of parent messages waiting for the office to send (shown on the Messages tab)
   const [waiting, setWaiting] = useState(0)
+  // A teacher account that a Principal has not approved yet
+  const [pendingApproval, setPendingApproval] = useState(false)
   useEffect(() => {
     if (!user || !NAV[role]?.includes('outbox')) { setWaiting(0); return }
     let stop = false
@@ -171,6 +176,8 @@ const [registrationRole, setRegistrationRole] =
         const userRole = data.role as Role
 
         setRole(userRole)
+        const pend = await supabase.rpc('my_account_pending')
+        setPendingApproval(pend.data === true)
         setName(data.full_name)
 
         const allowedTabs = NAV[userRole]
@@ -186,6 +193,15 @@ const [registrationRole, setRegistrationRole] =
   // Sign in or create an account.
   async function submit() {
     setMsg('')
+
+    if (mode === 'up') {
+      if (!f.full_name.trim()) { setMsg('Type your full name.'); return }
+      if (f.password.length < 10 || !/[a-z]/.test(f.password) || !/[A-Z]/.test(f.password) || !/[0-9]/.test(f.password)) {
+        setMsg('The password needs at least 10 characters with capital letters, small letters and numbers.')
+        return
+      }
+    }
+
     setLoading(true)
 
     try {
@@ -466,6 +482,19 @@ const [registrationRole, setRegistrationRole] =
     )
   }
 
+  // A new teacher account waits here until a Principal approves it.
+  if (pendingApproval) {
+    return (
+      <main>
+        <div className="card">
+          <h2>Your account is waiting for approval</h2>
+          <p>Your teacher account has been created. A Principal of the school must approve it before you can see any pupils or enter any marks. Please tell the school office that you have registered, then sign in again later.</p>
+          <button onClick={() => supabase.auth.signOut()}>Sign out</button>
+        </div>
+      </main>
+    )
+  }
+
   // Main authenticated dashboard.
   return (
     <>
@@ -515,6 +544,7 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'reports' && <ReportCards />}
         {tab === 'codes' && <StudentCodes />}
         {tab === 'parentlinks' && <ParentLinks />}
+        {tab === 'staff' && <StaffAccounts canDecide={role === 'principal'} />}
         {tab === 'security' && <SecurityLog />}
         {tab === 'notify' && <NotifyParents />}
         {tab === 'watch' && <AbsenceWatch />}

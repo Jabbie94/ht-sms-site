@@ -94,7 +94,7 @@ export default function Lessons({ role, userId }: { role: Role; userId: string }
           <td style={{ fontWeight: 700, color: st === 'Live now' ? '#166534' : undefined }}>{st}</td>
           {!canTeach && <td>{(att[l.id] ?? []).map((a, i) => <div key={i} style={{ textTransform: 'capitalize' }}>{a.name}: <b>{a.status}</b></div>)}
             {!(att[l.id] ?? []).length && <small>{l.status === 'finished' ? 'Not recorded' : '-'}</small>}</td>}
-          <td>{l.mode === 'online' && l.meeting_url && l.status === 'scheduled' && <a href={l.meeting_url} target="_blank" rel="noopener noreferrer">Join lesson</a>}{' '}
+          <td>{l.mode === 'online' && l.meeting_url && l.status === 'scheduled' && (/^https:\/\//i.test(l.meeting_url) ? <a href={l.meeting_url} target="_blank" rel="noopener noreferrer">Join lesson</a> : <small>(link not valid)</small>)}{' '}
             {mine && l.status !== 'cancelled' && <button onClick={() => setRegister(l)}>Attendance</button>}{' '}
             {mine && <button onClick={() => remove(l.id)}>Delete</button>}</td></tr> })}
       </tbody></table>}</div>
