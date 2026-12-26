@@ -28,6 +28,7 @@ import TeachingApprovals from './pages/TeachingApprovals'
 import MyChildren from './pages/MyChildren'
 import ParentLinks from './pages/ParentLinks'
 import FormTeachers from './pages/FormTeachers'
+import ExamPapers from './pages/ExamPapers'
 import StaffAccounts from './pages/StaffAccounts'
 import { SCHOOL } from './school'
 
@@ -56,14 +57,15 @@ type Tab =
   | 'import'
   | 'parentlinks'
   | 'formteachers'
+  | 'exampapers'
   | 'staff'
 
 const NAV: Record<Role, Tab[]> = {
-  principal: ['students', 'import', 'continuing', 'leaving', 'approvals', 'formteachers', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
-  vice_principal: ['students', 'import', 'continuing', 'leaving', 'formteachers', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
+  principal: ['students', 'import', 'continuing', 'leaving', 'approvals', 'formteachers', 'exampapers', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
+  vice_principal: ['students', 'import', 'continuing', 'leaving', 'formteachers', 'exampapers', 'results', 'reports', 'traits', 'scan', 'examlabels', 'idcards', 'attendance', 'lessons', 'codes', 'parentlinks', 'staff', 'security', 'notify', 'watch', 'outbox'],
   admission_officer: ['students', 'import', 'continuing', 'idcards', 'codes', 'parentlinks', 'watch', 'outbox'],
-  exam_officer: ['results', 'leaving', 'reports', 'traits', 'scan', 'examlabels', 'notify'],
-  teacher: ['myteaching', 'results', 'traits', 'scan', 'attendance', 'lessons'],
+  exam_officer: ['exampapers', 'results', 'leaving', 'reports', 'traits', 'scan', 'examlabels', 'notify'],
+  teacher: ['myteaching', 'exampapers', 'results', 'traits', 'scan', 'attendance', 'lessons'],
   bursar: ['students'],
   parent: ['family', 'myalerts', 'attendance', 'lessons'],
   student: ['results', 'attendance', 'lessons']
@@ -94,6 +96,7 @@ const LABEL: Record<Tab, string> = {
   import: 'Add existing pupils',
   parentlinks: 'Link parents',
   formteachers: 'Form teachers',
+  exampapers: 'Exam papers',
   staff: 'Staff accounts'
 }
 
@@ -556,6 +559,7 @@ const [registrationRole, setRegistrationRole] =
         {tab === 'myalerts' && <MyAlerts />}
         {tab === 'myteaching' && <MyTeaching userId={user.id} />}
         {tab === 'approvals' && <TeachingApprovals />}
+        {tab === 'exampapers' && <ExamPapers role={role} userId={user.id} />}
         {tab === 'formteachers' && <FormTeachers canAssign={role === 'principal'} />}
         {tab === 'scan' && <Scan userId={user.id} />}
         {tab === 'idcards' && <IdCards />}
