@@ -3,7 +3,6 @@ import { supabase } from '../supabase'
 // What a teacher has been approved to teach, kept in teacher_subjects.
 // A teacher with no approved subject yet is not restricted (the staged rollout).
 export type Teaching = { any: boolean; JSS: Set<string> | null; SSS: Set<string> | null }
-const CORE = ['mathematics', 'english language']
 const none: Teaching = { any: false, JSS: null, SSS: null }
 
 export async function myTeaching(role: string, userId: string): Promise<Teaching> {
@@ -18,10 +17,10 @@ export async function myTeaching(role: string, userId: string): Promise<Teaching
   return t
 }
 
-// Keeps the subjects a teacher is approved for in that section, plus the two core subjects every teacher may mark.
+// Keeps only the subjects a teacher is approved for in that section (no exceptions).
 export function onlyMine<T extends { id: any; name?: string }>(list: T[], level: 'JSS' | 'SSS' | null, t: Teaching): T[] {
   if (!t.any || !level) return list
   const set = t[level]
   if (!set) return list
-  return list.filter(x => set.has(String(x.id)) || CORE.includes(String(x.name ?? '').trim().toLowerCase()))
+  return list.filter(x => set.has(String(x.id)))
 }
