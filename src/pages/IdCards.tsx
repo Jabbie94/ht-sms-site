@@ -19,16 +19,20 @@ function front(pdf: jsPDF, x: number, y: number, s: any, photo: string | null, q
   pdf.setFillColor(201, 162, 39); pdf.rect(x, y + 12, W, 1, 'F')
   pdf.setTextColor(255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5)
     if (badge) pdf.addImage(badge, 'PNG', x + 3, y + 1.5, 9, 9)
-  pdf.text(SCHOOL.name.toUpperCase(), x + W / 2 + 4, y + 6, { align: 'center' })
-  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(6); pdf.text('STUDENT IDENTITY CARD', x + W / 2, y + 10, { align: 'center' })
-  if (photo) pdf.addImage(photo, 'JPEG', x + 4, y + 16, 22, 28)
+  // Shrink the school name until it fits between the badge and the card edge
+  const title = SCHOOL.name.toUpperCase(); const room = W - 18
+  let fs = 8.5; pdf.setFontSize(fs)
+  while (fs > 4.5 && pdf.getTextWidth(title) > room) { fs -= 0.25; pdf.setFontSize(fs) }
+  pdf.text(title, x + 14 + room / 2, y + 6, { align: 'center' })
+  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(6); pdf.text('STUDENT IDENTITY CARD', x + 14 + room / 2, y + 10, { align: 'center' })
+  if (photo) { pdf.addImage(photo, 'JPEG', x + 4, y + 16, 22, 28); pdf.setDrawColor(20, 33, 61); pdf.setLineWidth(0.3); pdf.rect(x + 4, y + 16, 22, 28) }
   else { pdf.setDrawColor(150); pdf.rect(x + 4, y + 16, 22, 28); pdf.setTextColor(120); pdf.text('NO PHOTO', x + 15, y + 30, { align: 'center' }) }
   pdf.setTextColor(20, 33, 61); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9)
   pdf.text(pdf.splitTextToSize(String(s.full_name).toUpperCase(), W - 34).slice(0, 2), x + 30, y + 19)
   pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7)
   pdf.text('Reg. No: ' + s.reg_no, x + 30, y + 31); pdf.text('Class: ' + (s.class_name ?? ''), x + 30, y + 36); pdf.text('Issued: ' + yr, x + 30, y + 41)
   pdf.addImage(qr, 'PNG', x + W - 21, y + H - 21, 17, 17)
-  pdf.setFont('helvetica', 'italic'); pdf.setFontSize(6); pdf.setTextColor(150, 120, 20); pdf.text('Education is Light', x + 30, y + 49)
+  pdf.setFont('helvetica', 'italic'); pdf.setFontSize(6); pdf.setTextColor(120, 90, 10); pdf.text('Education is Light', x + 30, y + 49)
 }
 function back(pdf: jsPDF, x: number, y: number, badge: string | null) {
   pdf.setDrawColor(150); pdf.setLineWidth(0.2); pdf.roundedRect(x, y, W, H, 2, 2)
