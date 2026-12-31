@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf'
 import { supabase } from '../supabase'
 import { loadGradingScales, makeGrader, levelOfClass, Scales } from './grading'
 import { SCHOOL } from '../school'
+import { schoolFor } from './schoolFor'
 import { drawReportCard, ReportData, Stream, TermInfo, TraitRow } from './reportCard'
 import { principalComment, promotionText } from './principalComment'
 
@@ -81,7 +82,7 @@ export async function loadReportData(studentId: string, year: number, badge: str
   const age = st.dob ? Math.floor((Date.now() - new Date(st.dob).getTime()) / 31557600000) : null
   const sss = isSSS(st.class_name)
   return {
-    school: SCHOOL, badge, name: st.full_name, regNo: st.reg_no, className: st.class_name ?? '',
+    school: schoolFor(st.class_name), badge, name: st.full_name, regNo: st.reg_no, className: st.class_name ?? '',
     stream: (st.stream as Stream | null) ?? null, age, year, noInClass: stand[0]?.enrolled ?? null,
     maxCa: sss ? SSS_MARKS.ca : 40, maxExam: sss ? SSS_MARKS.exam : 60,
     marks, terms: info, traits, principalComment: comment, promotion, grade: (n: number) => makeGrader(scales, year, levelOfClass(st.class_name))(n).g,

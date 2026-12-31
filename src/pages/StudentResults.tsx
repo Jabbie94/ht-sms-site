@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabase'
 import { SCHOOL } from '../school'
+import { schoolFor } from '../lib/schoolFor'
 
 type Band = { min: number; max: number; code: string; remark: string; pass: boolean | null }
 type Scales = Record<string, Band[]>
@@ -94,6 +95,7 @@ export default function StudentResults({ userId }: { userId: string }) {
   }, [userId])
 
   const level = levelOf(pupil?.class_name)
+  const sch = schoolFor(pupil?.class_name)
   const years = useMemo(() => [...new Set(rows.map(r => String(r.year)))].sort((a, b) => Number(b) - Number(a)), [rows])
   const terms = useMemo(() => [...new Set(rows.map(r => String(r.term)))].sort((a, b) => Number(a) - Number(b)), [rows])
   const shown = rows.filter(r => (year === 'all' || String(r.year) === year) && (term === 'all' || String(r.term) === term))
@@ -107,8 +109,8 @@ export default function StudentResults({ userId }: { userId: string }) {
       <style>{printCss}</style>
       <div style={{ textAlign: 'center', borderBottom: '3px solid #c9a227', paddingBottom: 12 }}>
         <img src={SCHOOL.badge} alt="" style={{ height: 65 }} />
-        <h2 style={{ margin: '6px 0' }}>{SCHOOL.name}</h2>
-        <p style={{ margin: 0 }}>{SCHOOL.address} · {SCHOOL.phone}</p>
+        <h2 style={{ margin: '6px 0' }}>{sch.name}</h2>
+        <p style={{ margin: 0 }}>{sch.address} · {sch.phone}</p>
         <h3 style={{ margin: '10px 0 0' }}>My Academic Results</h3>
       </div>
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import QRCode from 'qrcode'
-import { SCHOOL } from '../school'
+import { schoolFor } from '../lib/schoolFor'
 import { supabase } from '../supabase'
 
 // Sticker labels for exam papers. Each label carries the same QR code as the ID card,
@@ -38,7 +38,7 @@ export default function ExamLabels() {
           doc.text(doc.splitTextToSize(s.full_name.toUpperCase(), 36), x + 33, y + 10)
           doc.setFont('helvetica', 'normal'); doc.setFontSize(9)
           doc.text(s.reg_no, x + 33, y + 24); doc.text(s.class_name, x + 33, y + 29)
-          doc.setFontSize(6); doc.setTextColor(110); doc.text(String(SCHOOL.name).slice(0, 44), x + 33, y + 34)
+          doc.setFontSize(6); doc.setTextColor(110); doc.text(String(schoolFor(s.class_name).name).slice(0, 44), x + 33, y + 34)
           n++
         }
       }

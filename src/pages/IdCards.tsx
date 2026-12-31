@@ -4,6 +4,7 @@ import { jsPDF } from 'jspdf'
 import QRCode from 'qrcode'
 import { supabase } from '../supabase'
 import { photoDataUrl } from '../lib/photos'
+import { schoolFor } from '../lib/schoolFor'
 
 const W = 85.6, H = 54, X = [15, 15 + W + 5], Y0 = 6, G = 4
 
@@ -20,7 +21,8 @@ function front(pdf: jsPDF, x: number, y: number, s: any, photo: string | null, q
   pdf.setTextColor(255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5)
     if (badge) pdf.addImage(badge, 'PNG', x + 3, y + 1.5, 9, 9)
   // Shrink the school name until it fits between the badge and the card edge
-  const title = SCHOOL.name.toUpperCase(); const room = W - 18
+  const sch = schoolFor(s.class_name)
+  const title = sch.name.toUpperCase(); const room = W - 18
   let fs = 8.5; pdf.setFontSize(fs)
   while (fs > 4.5 && pdf.getTextWidth(title) > room) { fs -= 0.25; pdf.setFontSize(fs) }
   pdf.text(title, x + 14 + room / 2, y + 6, { align: 'center' })
@@ -34,12 +36,12 @@ function front(pdf: jsPDF, x: number, y: number, s: any, photo: string | null, q
   pdf.addImage(qr, 'PNG', x + W - 21, y + H - 21, 17, 17)
   pdf.setFont('helvetica', 'italic'); pdf.setFontSize(6); pdf.setTextColor(120, 90, 10); pdf.text('Education is Light', x + 30, y + 49)
 }
-function back(pdf: jsPDF, x: number, y: number, badge: string | null) {
+function back(pdf: jsPDF, x: number, y: number, badge: string | null, sch: ReturnType<typeof schoolFor>) {
   pdf.setDrawColor(150); pdf.setLineWidth(0.2); pdf.roundedRect(x, y, W, H, 2, 2)
   pdf.setFillColor(20, 33, 61); pdf.rect(x + 1, y + 1, W - 2, 4, 'F')
   pdf.setTextColor(20, 33, 61); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.text('EDUCATION IS LIGHT', x + W / 2, y + 13, { align: 'center' })
   pdf.setFont('helvetica', 'normal'); pdf.setFontSize(6.5)
-    pdf.text(pdf.splitTextToSize(`This card is the property of ${SCHOOL.name}, ${SCHOOL.address}. If found, please return it to the school office.`, W - 14), x + W / 2, y + 20, { align: 'center' })
+    pdf.text(pdf.splitTextToSize(`This card is the property of ${sch.name}, ${sch.address}. If found, please return it to the school office.`, W - 14), x + W / 2, y + 20, { align: 'center' })
   if (badge) pdf.addImage(badge, 'PNG', x + W / 2 - 5, y + 25, 10, 10)
   pdf.setDrawColor(80); pdf.line(x + 12, y + 44, x + W - 12, y + 44); pdf.setFontSize(6); pdf.text("Principal's signature", x + W / 2, y + 47, { align: 'center' })
 }
@@ -71,7 +73,7 @@ export default function IdCards() {
       if (p > 0) pdf.addPage()
       cards.forEach((c, i) => front(pdf, X[i % 2], Y0 + Math.floor(i / 2) * (H + G), c.s, c.photo, c.qr, yr, badge))
       pdf.addPage()
-      cards.forEach((_, i) => back(pdf, X[1 - (i % 2)], Y0 + Math.floor(i / 2) * (H + G), badge))
+      cards.forEach((c, i) => back(pdf, X[1 - (i % 2)], Y0 + Math.floor(i / 2) * (H + G), badge, schoolFor(c.s.class_name)))
     }
     pdf.save('HT-SMS-ID-cards.pdf')
     setMsg(`${chosen.length} cards generated. Print double-sided, flip on the long edge.` + (problems.length ? ` Photo problems: ${problems.join(' | ')}` : ''))
