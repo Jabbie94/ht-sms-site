@@ -82,7 +82,10 @@ export interface ExternalData extends Common {
 }
 const WORD = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE']
 const MEANING: Record<string, string> = { A1: 'EXCELLENT', B2: 'VERY GOOD', B3: 'GOOD', C4: 'CREDIT', C5: 'CREDIT', C6: 'CREDIT', D7: 'PASS', E8: 'PASS', F9: 'FAIL' }
-export const gradeText = (g: string) => /^[A-F][1-9]$/i.test(g) ? `${g.toUpperCase()} (${WORD[Number(g[1])]})` : g.toUpperCase()
+// The grade prints as the plain WAEC code (A1, B2, B3 ...). To print the number in words again, change this to: `${g.toUpperCase()} (${WORD[Number(g[1])]})`
+export const gradeText = (g: string) => g.toUpperCase().replace(/\s+/g, '')
+export const gradeInWords = (g: string) => /^[A-F][1-9]$/i.test(g) ? `${g.toUpperCase()} (${WORD[Number(g[1])]})` : g.toUpperCase()
+export const WASSCE_GRADES = ['A1', 'B2', 'B3', 'C4', 'C5', 'C6', 'D7', 'E8', 'F9']
 export const gradeMeaning = (g: string) => MEANING[g.toUpperCase()] ?? ''
 const isLetterGrade = (g: string) => /^[A-F][1-9]$/i.test(g)
 
@@ -101,7 +104,8 @@ export function drawStatement(pdf: jsPDF, d: ExternalData) {
   pdf.text(d.exam === 'WASSCE' ? 'INTERPRETATION' : 'REMARKS', x0 + c1 + c2 + (tw - c1 - c2) / 2, y + 5.4, { align: 'center' }); y += 8
   d.rows.forEach((r, i) => {
     if (i % 2 === 0) { pdf.setFillColor(...ROW); pdf.rect(x0, y, tw, rh, 'F') }
-    const meaning = (r.remark && r.remark.trim()) || (isLetterGrade(r.grade) ? gradeMeaning(r.grade) : '')
+    // WASSCE: the interpretation always follows the grade. BECE keeps the remark typed by the office.
+    const meaning = d.exam === 'WASSCE' ? gradeMeaning(r.grade.replace(/\s+/g, '')) : ((r.remark && r.remark.trim()) || (isLetterGrade(r.grade) ? gradeMeaning(r.grade) : ''))
     txt(pdf, 8.8, 'normal', INK); pdf.text(r.subject.toUpperCase(), x0 + 3, y + rh * 0.68, { maxWidth: c1 - 6 })
     txt(pdf, 8.8, 'bold', NAVY); pdf.text(gradeText(r.grade), x0 + c1 + c2 / 2, y + rh * 0.68, { align: 'center' })
     txt(pdf, 8.3, 'normal', INK); pdf.text(meaning, x0 + c1 + c2 + (tw - c1 - c2) / 2, y + rh * 0.68, { align: 'center' }); y += rh

@@ -5,7 +5,7 @@ import { SCHOOL } from '../school'
 import { subjectsFor } from '../lib/subjects'
 import { loadGradingScales, makeGrader, levelOfClass, Level } from '../lib/grading'
 import {
-  drawStatement, drawTestimonialSSS, drawTestimonialJSS, drawTranscriptSSS, drawSchoolResult,
+  drawStatement, gradeMeaning, WASSCE_GRADES, drawTestimonialSSS, drawTestimonialJSS, drawTranscriptSSS, drawSchoolResult,
   Common, Person, TranscriptYear, TranscriptForm,
 } from '../lib/leavingDocs'
 
@@ -274,8 +274,13 @@ function ExternalEditor({ pupil, exam, section, onClose }: { pupil: Pupil; exam:
     return () => { live = false }
   }, [pupil.id, exam])
 
-  const set = (i: number, k: 'subject' | 'grade' | 'remark', v: string) => setRows(r => r.map((x, j) => j === i ? { ...x, [k]: v } : x))
+  const set = (i: number, k: 'subject' | 'grade' | 'remark', v: string) =>
+    setRows(r => r.map((x, j) => j === i ? { ...x, [k]: k === 'grade' && exam === 'WASSCE' ? v.replace(/\s+/g, '').toUpperCase() : v } : x))
   async function saveAll() {
+    if (exam === 'WASSCE') {
+      const bad = rows.filter(r => r.grade.trim() && !WASSCE_GRADES.includes(r.grade.trim().toUpperCase()))
+      if (bad.length) { setMsg(`Not a WASSCE grade: ${bad.map(b => `${b.subject} (${b.grade})`).join(', ')}. Use A1, B2, B3, C4, C5, C6, D7, E8 or F9.`); return }
+    }
     setBusy(true); setMsg('')
     const { data, error } = await supabase.rpc('save_external_results', { p_student: pupil.id, p_exam: exam, p_year: examYear, p_index: indexNo, p_rows: rows, p_passed: passed === '' ? null : Number(passed), p_aggregate: aggregate })
     setBusy(false)
@@ -290,9 +295,10 @@ function ExternalEditor({ pupil, exam, section, onClose }: { pupil: Pupil; exam:
       {exam === 'BECE' && <><label>Subjects passed <input type="number" style={{ width: 70 }} value={passed} onChange={e => setPassed(e.target.value)} /></label>
         <label>Aggregate <input style={{ width: 80 }} value={aggregate} onChange={e => setAggregate(e.target.value)} /></label></>}
     </div>
-    <table style={{ marginTop: 8 }}><thead><tr><th>Subject</th><th>Grade</th>{exam === 'BECE' && <th>Remarks</th>}</tr></thead><tbody>
+    <table style={{ marginTop: 8 }}><thead><tr><th>Subject</th><th>Grade</th>{exam === 'BECE' && <th>Remarks</th>}{exam === 'WASSCE' && <th>Interpretation</th>}</tr></thead><tbody>
       {rows.map((r, i) => (<tr key={i}><td><input value={r.subject} onChange={e => set(i, 'subject', e.target.value)} style={{ minWidth: 240 }} /></td>
-        <td><input value={r.grade} maxLength={4} onChange={e => set(i, 'grade', e.target.value)} style={{ width: 70 }} /></td>
+        <td><input value={r.grade} maxLength={4} placeholder={exam === 'WASSCE' ? 'e.g. B3' : ''} onChange={e => set(i, 'grade', e.target.value)} style={{ width: 70 }} /></td>
+        {exam === 'WASSCE' && <td style={{ fontWeight: 700 }}>{gradeMeaning(r.grade) || (r.grade ? <span style={{ color: '#b91c1c', fontWeight: 400 }}>Not a WASSCE grade</span> : '')}</td>}
         {exam === 'BECE' && <td><input value={r.remark} onChange={e => set(i, 'remark', e.target.value)} style={{ width: 160 }} placeholder="Optional" /></td>}</tr>))}
     </tbody></table>
     <div style={{ marginTop: 8 }}><button onClick={() => setRows(r => [...r, { subject: '', grade: '', remark: '' }])}>Add a subject</button>{' '}
